@@ -37,13 +37,13 @@ namespace TreeLightsWeb.Controllers
             return Json(new
             {
                 settings = settings.Current,
-                showcaseEffects = TreePatterns.ShowcaseEffects.Select(e => new
+                showcaseEffects = TreePatterns.ShowcaseEffects.OrderBy(e => e.Label).Select(e => new
                 {
                     e.Name,
                     e.Label,
                     Group = TreePatterns.FindAnimation(e.Name)?.Group ?? "",
                 }),
-                speedAnimations = TreePatterns.SpeedAnimations.Select(a => new { a.Name, a.Label, a.Group }),
+                speedAnimations = TreePatterns.SpeedAnimations.OrderBy(a => a.Label).Select(a => new { a.Name, a.Label, a.Group }),
                 speedLimits = new { min = TreeSettingsService.MinSpeed, max = TreeSettingsService.MaxSpeed },
                 leds = LedsInfo(),
             });
@@ -261,7 +261,7 @@ namespace TreeLightsWeb.Controllers
         private object AnimationColourList(TreeSettings current)
         {
             var palette = settings.Palette;
-            return TreePatterns.ColourSchemes.Select(scheme =>
+            return TreePatterns.ColourSchemes.OrderBy(cs => cs.Name).Select(scheme =>
             {
                 var saved = SavedColours(current, scheme);
                 return new
