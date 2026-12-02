@@ -14,6 +14,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             (nameof(Lightning), "Lightning"), (nameof(Snowfall), "Snowfall"), (nameof(OrbitingSun), "Orbiting Sun"),
             (nameof(SloshingLiquid), "Sloshing Liquid"), (nameof(Fairies), "Fairies"), (nameof(ParticleFireworks), "Particle Fireworks"),
             (nameof(LavaLamp), "Lava Lamp"), (nameof(ScrollingText), "Scrolling Text"), (nameof(Pictures), "Pictures"),
+            (nameof(RotateAroundAxis), "Rotate Around Axis"), (nameof(RotateDynamic), "Rotate Dynamic"), (nameof(Balls), "Balls"),
+            (nameof(Snake), "Snake"), (nameof(Contagion), "Contagion"), (nameof(Fireworks), "Fireworks"),
         ];
 
         /// <summary>Makes the effect with the given name (from <see cref="ShowcaseEffects"/>), using the current settings.</summary>
@@ -35,6 +37,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(LavaLamp) => new LavaLampEffect(tree, _settings.ColoursFor(LavaLampColours)),
             nameof(ScrollingText) => new ScrollingTextEffect(tree, _settings.Message, _settings.Orientation, _settings.ColoursFor(ScrollingTextColours)),
             nameof(Pictures) => new PicturesEffect(tree, _settings.Orientation, Path.Combine(_environment.WebRootPath, "Pictures")),
+            nameof(RotateAroundAxis) => ClassicEffect(tree, RotateAroundAxis),
+            nameof(RotateDynamic) => ClassicEffect(tree, RotateDynamic),
+            nameof(Balls) => ClassicEffect(tree, Balls),
+            nameof(Snake) => ClassicEffect(tree, (canvas, ct) => Snake(canvas, ct, singleRound: true), waitForCompletion: true),
+            nameof(Contagion) => ClassicEffect(tree, Contagion),
+            nameof(Fireworks) => ClassicEffect(tree, (canvas, ct) => Fireworks(canvas, ct, inShowcase: true)),
             _ => throw new ArgumentException($"There's no effect called {name}", nameof(name)),
         };
 

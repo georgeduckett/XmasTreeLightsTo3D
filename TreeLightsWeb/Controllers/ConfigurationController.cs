@@ -37,7 +37,12 @@ namespace TreeLightsWeb.Controllers
             return Json(new
             {
                 settings = settings.Current,
-                showcaseEffects = TreePatterns.ShowcaseEffects.Select(e => new { e.Name, e.Label }),
+                showcaseEffects = TreePatterns.ShowcaseEffects.Select(e => new
+                {
+                    e.Name,
+                    e.Label,
+                    Group = TreePatterns.FindAnimation(e.Name)?.Group ?? "",
+                }),
                 speedAnimations = TreePatterns.SpeedAnimations.Select(a => new { a.Name, a.Label, a.Group }),
                 speedLimits = new { min = TreeSettingsService.MinSpeed, max = TreeSettingsService.MaxSpeed },
                 leds = LedsInfo(),

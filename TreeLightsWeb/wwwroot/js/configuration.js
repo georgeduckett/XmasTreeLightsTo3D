@@ -377,19 +377,23 @@
         resetAllSpeeds.disabled = !speedAnimations.some(a => !isDefaultSpeed(animationSpeed(a.name)));
     }
 
-    function renderAnimationSpeeds() {
+    function groupByGroup(animations) {
         const groups = [];
         const byGroup = new Map();
-        for (const animation of speedAnimations) {
-            if (!byGroup.has(animation.group)) {
+        for (const animation of animations) {
+            const group = animation.group || '';
+            if (!byGroup.has(group)) {
                 const list = [];
-                byGroup.set(animation.group, list);
-                groups.push([animation.group, list]);
+                byGroup.set(group, list);
+                groups.push([group, list]);
             }
-            byGroup.get(animation.group).push(animation);
+            byGroup.get(group).push(animation);
         }
+        return groups;
+    }
 
-        const sections = groups.flatMap(([group, list], index) => [
+    function renderAnimationSpeeds() {
+        const sections = groupByGroup(speedAnimations).flatMap(([group, list], index) => [
             el('h3', { class: `h6 text-muted ${index === 0 ? 'mt-0' : 'mt-3'} mb-2` }, group),
             el('div', { class: 'row g-3' }, list.map(animation => el('div', { class: 'col-md-6 col-lg-4' }, speedCard(animation)))),
         ]);
@@ -472,11 +476,16 @@
     const showcaseBoxes = () => [...document.querySelectorAll('#showcaseEffects input[type=checkbox]')];
 
     function renderShowcase() {
-        document.getElementById('showcaseEffects').replaceChildren(...showcaseEffects.map(effect => el('div', { class: 'col' },
-            el('div', { class: 'form-check' },
-                el('input', { class: 'form-check-input', type: 'checkbox', id: `showcase-${effect.name}`, value: effect.name,
-                              checked: !settings.showcaseExcluded.includes(effect.name) }),
-                el('label', { class: 'form-check-label', for: `showcase-${effect.name}` }, effect.label)))));
+        const sections = groupByGroup(showcaseEffects).flatMap(([group, list], index) => [
+            group ? el('h3', { class: `h6 text-muted ${index === 0 ? 'mt-0' : 'mt-3'} mb-2` }, group) : null,
+            el('div', { class: 'row row-cols-2 row-cols-md-4 g-2' },
+                list.map(effect => el('div', { class: 'col' },
+                    el('div', { class: 'form-check' },
+                        el('input', { class: 'form-check-input', type: 'checkbox', id: `showcase-${effect.name}`, value: effect.name,
+                                      checked: !settings.showcaseExcluded.includes(effect.name) }),
+                        el('label', { class: 'form-check-label', for: `showcase-${effect.name}` }, effect.label))))),
+        ]);
+        document.getElementById('showcaseEffects').replaceChildren(...sections);
         secondsEach.value = settings.showcaseSecondsEach;
     }
 

@@ -18,7 +18,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>Every animation, in the home page's order (its groups in the order they first appear).</summary>
         public static IReadOnlyList<AnimationInfo> Catalogue { get; } =
         [
-            new(nameof(Showcase), "Showcase", "The 3D effects one after another, with a wipe from each to the next.", EffectsGroup),
+            new(nameof(Showcase), "Showcase", "The animations one after another, with a wipe from each to the next.", EffectsGroup),
             new(nameof(ColourSpiral), "Colour Spiral", "Bands of colour spiralling up the tree.", EffectsGroup),
             new(nameof(CandyCane), "Candy Cane", "Stripes twisting round the tree like a candy cane.", EffectsGroup),
             new(nameof(Lighthouse), "Lighthouse", "A beam of light sweeping round the trunk.", EffectsGroup),

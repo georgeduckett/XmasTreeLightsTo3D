@@ -10,7 +10,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>How fast the rotating animations turn, in radians a second.</summary>
         private const float RotationSpeed = 2.5f;
 
-        public async ValueTask RotateAroundAxis(WledTreeClient client, CancellationToken cancellationToken)
+        public ValueTask RotateAroundAxis(WledTreeClient client, CancellationToken cancellationToken) =>
+            RotateAroundAxis(new WledCanvas(this, client), cancellationToken);
+
+        private async ValueTask RotateAroundAxis(IClassicCanvas client, CancellationToken cancellationToken)
         {
             // Each rotation, with the component of the turned position that the red/green split tests: a rotation about the
             // X axis (pitch) doesn't change X, so that one tests Y
@@ -28,7 +31,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 {
                     Console.WriteLine("Set all to black");
                     client.SetAllLeds(Colours.Black);
-                    await ApplyUpdate(client, cancellationToken);
+                    await client.ApplyUpdate(cancellationToken);
                     if (cancellationToken.IsCancellationRequested) { break; }
                     // The angle comes from the time, so it turns at the same speed however fast the tree can be updated
                     var clock = Stopwatch.StartNew();
@@ -42,7 +45,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                         // The palette's first two colours (red and green at Christmas), or its own colours
                         var (first, second) = (colours["One half"].ToRGBValue(), colours["Other half"].ToRGBValue());
                         client.SetLedsColours(c => side(Vector3.Transform(c - centre, turn)) >= 0 ? first : second);
-                        await ApplyUpdate(client, cancellationToken, delayAfterMS: 20);
+                        await client.ApplyUpdate(cancellationToken, delayAfterMS: 20);
                         var now = clock.Elapsed.TotalSeconds;
                         var dt = (float)Math.Clamp(now - previous, 0, 0.1);
                         previous = now;

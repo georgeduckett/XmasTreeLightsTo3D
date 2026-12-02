@@ -6,11 +6,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 {
 	public partial class TreePatterns
 	{
-		public async ValueTask RotateDynamic(WledTreeClient client, CancellationToken cancellationToken)
+		public ValueTask RotateDynamic(WledTreeClient client, CancellationToken cancellationToken) =>
+			RotateDynamic(new WledCanvas(this, client), cancellationToken);
+
+		private async ValueTask RotateDynamic(IClassicCanvas client, CancellationToken cancellationToken)
 		{
 			Console.WriteLine("Set all to black");
 			client.SetAllLeds(Colours.Black);
-			await ApplyUpdate(client, cancellationToken);
+			await client.ApplyUpdate(cancellationToken);
 
 			var centre = new Vector3(0, 0, client.LedCoordinates.Max(c => c.Z) / 2);
 			var colours = _settings.ColoursFor(RotateDynamicColours);
@@ -32,7 +35,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 				// The palette's first two colours (red and green at Christmas), or its own colours
 				var (first, second) = (colours["One half"].ToRGBValue(), colours["Other half"].ToRGBValue());
 				client.SetLedsColours(c => Vector3.Transform(c - centre, turn).X >= 0 ? first : second);
-				await ApplyUpdate(client, cancellationToken, delayAfterMS: 20);
+				await client.ApplyUpdate(cancellationToken, delayAfterMS: 20);
 			}
 		}
 	}

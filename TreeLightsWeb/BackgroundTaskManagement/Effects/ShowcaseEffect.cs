@@ -9,7 +9,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// read as it goes, so changes on the Configuration page apply from the next effect. It says which effect it's
     /// starting (and which is next) as it goes, for the home page.
     /// </summary>
-    public sealed class ShowcaseEffect : ITreeEffect
+    public sealed class ShowcaseEffect : ITreeEffect, IDisposable
     {
         private const float TransitionSeconds = 3;
         private const float EdgeWidth = 0.1f; // tree units
@@ -19,7 +19,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private readonly Func<string, ITreeEffect> _create;
         private readonly Func<float> _secondsEach;
         private readonly Func<string, float> _speedOf;
-        private readonly Action<string, string, float>? _showing;
+        private readonly Action<string, string, float?>? _showing;
         private readonly ColourBuffer _incomingFrame;
         private readonly Random _random = new();
         private readonly Queue<string> _order = new();
@@ -42,7 +42,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         /// <param name="speedOf">How fast each effect runs (1 for normal speed), read each frame so changes apply straight away.</param>
         /// <param name="showing">Told the effect that's starting, the one after it, and how long it'll show for.</param>
         public ShowcaseEffect(TreeGeometry tree, Func<IReadOnlyList<string>> effects, Func<string, ITreeEffect> create, Func<float> secondsEach,
-                              Func<string, float>? speedOf = null, Action<string, string, float>? showing = null)
+                              Func<string, float>? speedOf = null, Action<string, string, float?>? showing = null)
         {
             _tree = tree;
             _effects = effects;
@@ -57,7 +57,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         public void Render(float t, float dt, ColourBuffer frame)
         {
-            if (_incoming == null && (_skipRequested || t - _currentStart >= SecondsEach()))
+            var done = _current is ICompletableEffect completable
+                ? completable.IsFinished
+                : t - _currentStart >= SecondsEach();
+            if (_incoming == null && (_skipRequested || done))
             {
                 _skipRequested = false;
                 StartTransition(t);
@@ -94,6 +97,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             if (progress >= 1)
             {
+                (_current as IDisposable)?.Dispose();
                 _current = _incoming;
                 _currentName = _incomingName!;
                 _currentTime = _incomingTime;
@@ -104,6 +108,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
         }
 
+        public void Dispose()
+        {
+            (_current as IDisposable)?.Dispose();
+            (_incoming as IDisposable)?.Dispose();
+        }
+
         private float SecondsEach() => MathF.Max(TransitionSeconds + 1, _secondsEach());
 
         /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
@@ -112,7 +122,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private ITreeEffect Start(string name)
         {
             var effect = _create(name);
-            _showing?.Invoke(name, Upcoming(), SecondsEach());
+            _showing?.Invoke(name, Upcoming(), effect is ICompletableEffect ? null : SecondsEach());
             return effect;
         }
 

@@ -7,11 +7,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 {
     public partial class TreePatterns
     {
-        public async ValueTask Contagion(WledTreeClient client, CancellationToken cancellationToken)
+        public ValueTask Contagion(WledTreeClient client, CancellationToken cancellationToken) =>
+            Contagion(new WledCanvas(this, client), cancellationToken);
+
+        private async ValueTask Contagion(IClassicCanvas client, CancellationToken cancellationToken)
         {
             Console.WriteLine("Set all to black");
             client.SetAllLeds(Colours.Black);
-            await ApplyUpdate(client, cancellationToken);
+            await client.ApplyUpdate(cancellationToken);
 
             // Compute the distance between all LEDs
             var distances = new Dictionary<int, Dictionary<int, float>>();
@@ -38,7 +41,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 var colour = _settings.Palette[round].ToRGBValue();
                 var speed = _settings.SpeedFor(nameof(Contagion));
                 await client.FadeLight(nextLedIndex, ScaleDelay(100, speed), colour, cancellationToken);
-                await ApplyUpdate(client, cancellationToken, delayAfterMS: ScaleDelay(50, speed));
+                await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(50, speed));
 
                 litIndexes.Add(nextLedIndex);
                 unlitIndexes.Remove(nextLedIndex);
@@ -55,7 +58,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     litIndexes.Add(closestUnlitLedIndex);
                     unlitIndexes.Remove(closestUnlitLedIndex);
 
-                    await ApplyUpdate(client, cancellationToken, delayAfterMS: ScaleDelay(50, speed));
+                    await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(50, speed));
                 }
                 round++;
                 // Swap the hashsets around

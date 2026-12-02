@@ -6,13 +6,17 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 {
     public partial class TreePatterns
     {
-        public async ValueTask Fireworks(WledTreeClient client, CancellationToken cancellationToken)
+        public ValueTask Fireworks(WledTreeClient client, CancellationToken cancellationToken) =>
+            Fireworks(new WledCanvas(this, client), cancellationToken, inShowcase: false);
+
+        private async ValueTask Fireworks(IClassicCanvas client, CancellationToken cancellationToken, bool inShowcase)
         {
             Console.WriteLine("Fireworks");
             var rand = new Random();
 
             client.SetAllLeds(Colours.Black);
-            await ApplyUpdate(client, cancellationToken, delayBeforeMS: Math.Min(4000, ScaleDelay(4000, _settings.SpeedFor(nameof(Fireworks)))));
+            await client.ApplyUpdate(cancellationToken,
+                                     delayBeforeMS: inShowcase ? 0 : Math.Min(4000, ScaleDelay(4000, _settings.SpeedFor(nameof(Fireworks)))));
 
             var treeHeight = client.LedCoordinates.Max(c => c.Z);
             const float gravity = 0.02f; // per frame
@@ -26,9 +30,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 var launchRadius = MathF.Sqrt(rand.NextSingle()) * 0.5f;
                 var fireworkPosition = new Vector3(launchRadius * MathF.Cos(launchAngle), launchRadius * MathF.Sin(launchAngle), 0f);
 
-                // Decide on the firework direction, upwards and towards the centre, fast enough to burst 45-85% of the way up
+                // Decide on the firework direction, upwards and towards the centre, fast enough to burst 52-85% of the way up
                 // the tree. It bursts once it's falling at 0.1 a frame, 0.1²/(2g) = 0.25 below the top of its climb.
-                var burstHeight = rand.SingleBetween(0.45f, 0.85f) * treeHeight;
+                var burstHeight = rand.SingleBetween(0.52f, 0.85f) * treeHeight;
                 var launchSpeed = MathF.Sqrt(2 * gravity * (burstHeight + 0.25f));
                 var fireworkDirection = new Vector3(-fireworkPosition.X * 0.01f, -fireworkPosition.Y * 0.01f, launchSpeed);
 
@@ -58,7 +62,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     // Set the firework LED to the rocket's colour (white, unless it's been given its own colours)
                     client.SetLedColour(closestLEDIndex, colours["Rocket"].ToRGBValue());
 
-                    await ApplyUpdate(client, cancellationToken, delayAfterMS: ScaleDelay(250, _settings.SpeedFor(nameof(Fireworks))));
+                    await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(250, _settings.SpeedFor(nameof(Fireworks))));
                 }
 
                 fireworkDirection = new Vector3(0f, 0f, 0f);
@@ -92,14 +96,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                         }
                     });
 
-                    await ApplyUpdate(client, cancellationToken, delayAfterMS: ScaleDelay(100, _settings.SpeedFor(nameof(Fireworks))));
+                    await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(100, _settings.SpeedFor(nameof(Fireworks))));
 
                     fireworkPosition += fireworkDirection;
                     fireworkDirection += new Vector3(0f, 0f, -0.005f);
                 }
 
                 client.SetAllLeds(Colours.Black);
-                await ApplyUpdate(client, cancellationToken, delayAfterMS: ScaleDelay(100, _settings.SpeedFor(nameof(Fireworks))));
+                await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(100, _settings.SpeedFor(nameof(Fireworks))));
             }
         }
     }

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using Microsoft.AspNetCore.SignalR;
 using WLEDInterface;
 
@@ -10,8 +10,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         public static NowPlayingState Nothing { get; } = new(null, null, 0, null);
     }
 
-    /// <summary>The effect the Showcase is showing, how long it's been showing out of how long it'll show, and the next.</summary>
-    public sealed record ShowcaseState(string Name, string Label, double ElapsedSeconds, double Seconds, string? NextName, string? NextLabel);
+    /// <summary>The effect the Showcase is showing, how long it's been showing out of how long it'll show (null if it runs until done), and the next.</summary>
+    public sealed record ShowcaseState(string Name, string Label, double ElapsedSeconds, double? Seconds, string? NextName, string? NextLabel);
 
     /// <summary>Sends <see cref="NowPlayingState"/> to the home page ("NowPlaying") when it connects and whenever it changes.</summary>
     public sealed class NowPlayingHub(NowPlaying nowPlaying) : Hub
@@ -35,7 +35,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private int _run;
         private string? _name, _label;
         private long _started;
-        private (string Name, string Label, long Started, double Seconds, string? NextName, string? NextLabel)? _showcase;
+        private (string Name, string Label, long Started, double? Seconds, string? NextName, string? NextLabel)? _showcase;
 
         public NowPlayingState State
         {
@@ -92,8 +92,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             return State;
         }
 
-        /// <summary>The Showcase is now showing the effect <paramref name="name"/>, for <paramref name="seconds"/>.</summary>
-        public void ShowcaseShowing(string name, string label, double seconds, string? nextName, string? nextLabel)
+        /// <summary>The Showcase is now showing the effect <paramref name="name"/>, for <paramref name="seconds"/> (or null until it finishes).</summary>
+        public void ShowcaseShowing(string name, string label, double? seconds, string? nextName, string? nextLabel)
         {
             lock (_lock)
             {

@@ -6,10 +6,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 {
     public partial class TreePatterns
     {
-        public async ValueTask Balls(WledTreeClient client, CancellationToken cancellationToken)
+        public ValueTask Balls(WledTreeClient client, CancellationToken cancellationToken) =>
+            Balls(new WledCanvas(this, client), cancellationToken);
+
+        private async ValueTask Balls(IClassicCanvas client, CancellationToken cancellationToken)
         {
             client.SetAllLeds(Colours.Black);
-            await ApplyUpdate(client, cancellationToken);
+            await client.ApplyUpdate(cancellationToken);
 
             var ballSize = 0.65f;
             var minBallX = -1;
@@ -74,7 +77,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                                                                   Colours.Black)
                                                      .Aggregate((l, r) => l + r));
 
-                await ApplyUpdate(client, cancellationToken, delayAfterMS: 50);
+                await client.ApplyUpdate(cancellationToken, delayAfterMS: 50);
             }
         }
     }

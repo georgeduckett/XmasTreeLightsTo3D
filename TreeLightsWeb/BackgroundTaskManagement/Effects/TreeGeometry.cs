@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using WLEDInterface;
@@ -21,6 +21,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         public TreeGeometry(IReadOnlyList<Vector3> coordinates)
         {
+            Coordinates = coordinates;
             Count = coordinates.Count;
             X = new float[Count]; Y = new float[Count]; Z = new float[Count];
             R = new float[Count]; Theta = new float[Count]; Height = new float[Count];
@@ -43,6 +44,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             _neighbours = new Lazy<int[][]>(() => FindNeighbours(7));
         }
 
+        public IReadOnlyList<Vector3> Coordinates { get; }
         public int Count { get; }
         public float[] X { get; }
         public float[] Y { get; }

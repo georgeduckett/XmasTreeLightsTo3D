@@ -3,9 +3,9 @@ using static TreeLightsWeb.BackgroundTaskManagement.Effects.EffectMaths;
 namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
     /// <summary>
-    /// Fireworks: rockets with a trail climb from the base and burst inside the tree into sparks (in colours from the
-    /// palette) that fly out, slow down, fall and fade from a white flash through their colour to embers. Several shells
-    /// can be in the air at once.
+    /// Fireworks: rockets with a trail (straight or spiralling) climb from the base to burst in the upper half of the
+    /// tree into varied displays (peonies, double shells, glitter, rings, crossed rings, willows, rainbows, palms,
+    /// crossettes and crackle). Each firework finishes completely before the next one launches.
     /// </summary>
     public sealed class ParticleFireworksEffect(TreeGeometry tree, IPaletteSource palette) : ITreeEffect
     {
@@ -14,61 +14,132 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private const float SparkDrag = 1.6f;       // per second
         private static readonly Rgb Ember = new(1, 0.35f, 0.05f);
         private static readonly Rgb RocketColour = new(1, 0.85f, 0.6f);
+        private static readonly Rgb Gold = new(1, 0.78f, 0.35f);
+        private static readonly Rgb WillowGold = new(1, 0.86f, 0.55f);
+
+        private enum BurstKind
+        {
+            Peony,
+            DoubleShell,
+            GoldGlitter,
+            Ring,
+            CrossedRings,
+            Willow,
+            Rainbow,
+            Palm,
+            Crossette,
+            Crackle,
+        }
 
         private sealed class Rocket
         {
-            public float X, Y, Z, Vx, Vy, Vz;
+            public float X, Y, Z, AnchorX, AnchorY, Vx, Vy, Vz;
+            public float SpiralRadius, SpiralSpeed, SpiralPhase;
+            public BurstKind Kind;
+            public readonly List<(float X, float Y, float Z, float T)> Trail = [];
+        }
+
+        private sealed class SubShell
+        {
+            public float X, Y, Z, Vx, Vy, Vz, Age, Fuse;
+            public Rgb Colour;
             public readonly List<(float X, float Y, float Z, float T)> Trail = [];
         }
 
         private sealed class Spark
         {
             public float X, Y, Z, Vx, Vy, Vz, Age, Life;
+            public float Drag = SparkDrag;
+            public float Gravity = SparkGravity;
             public Rgb Colour;
             public bool Glitter;
+            public bool Crackle;
+            public bool LongTrail;
         }
 
         private readonly List<Rocket> _rockets = [];
+        private readonly List<SubShell> _subShells = [];
         private readonly List<Spark> _sparks = [];
-        private readonly List<(float Start, Rgb Colour)> _flashes = [];
+        private readonly List<(float Start, Rgb Colour, float Strength)> _flashes = [];
+        private readonly Queue<BurstKind> _burstOrder = new();
         private readonly Random _random = new();
+        private BurstKind _lastBurstKind;
         private float _nextLaunch = 0.2f;
-        private (Rocket Rocket, float FlightTime)? _pendingRocket;
 
         public void Render(float t, float dt, ColourBuffer frame)
         {
-            if (t >= _nextLaunch && _rockets.Count == 0)
+            var finished = _rockets.Count == 0 && _subShells.Count == 0 && _sparks.Count == 0 && _flashes.Count == 0;
+            if (finished)
             {
-                var next = _pendingRocket ?? CreateRocket();
-                _pendingRocket = null;
-                _rockets.Add(next.Rocket);
-                _nextLaunch = float.PositiveInfinity;
+                if (float.IsPositiveInfinity(_nextLaunch))
+                {
+                    _nextLaunch = t + 0.2f;
+                }
+                else if (t >= _nextLaunch)
+                {
+                    _rockets.Add(CreateRocket());
+                    _nextLaunch = float.PositiveInfinity;
+                }
             }
 
             for (var r = _rockets.Count - 1; r >= 0; r--)
             {
                 var rocket = _rockets[r];
-                rocket.X += rocket.Vx * dt; rocket.Y += rocket.Vy * dt; rocket.Z += rocket.Vz * dt;
+                rocket.AnchorX += rocket.Vx * dt;
+                rocket.AnchorY += rocket.Vy * dt;
+                rocket.Z += rocket.Vz * dt;
                 rocket.Vz -= RocketGravity * dt;
+                if (rocket.SpiralRadius > 0)
+                {
+                    rocket.SpiralPhase += rocket.SpiralSpeed * dt;
+                    var taper = MathF.Max(0.25f, 1 - 0.6f * (rocket.Z / tree.ZMax));
+                    rocket.X = rocket.AnchorX + rocket.SpiralRadius * taper * MathF.Cos(rocket.SpiralPhase);
+                    rocket.Y = rocket.AnchorY + rocket.SpiralRadius * taper * MathF.Sin(rocket.SpiralPhase);
+                }
+                else
+                {
+                    rocket.X = rocket.AnchorX;
+                    rocket.Y = rocket.AnchorY;
+                }
+
+                var trailLife = rocket.SpiralRadius > 0 ? 0.35f : 0.25f;
                 rocket.Trail.Add((rocket.X, rocket.Y, rocket.Z, t));
-                rocket.Trail.RemoveAll(p => t - p.T > 0.25f);
+                rocket.Trail.RemoveAll(p => t - p.T > trailLife);
                 if (rocket.Vz <= 0)
                 {
-                    var explosionDuration = Burst(rocket, t);
+                    Burst(rocket, t);
                     _rockets.RemoveAt(r);
-                    // Schedule the next rocket so it reaches its burst point just after this explosion finishes
-                    var next = CreateRocket();
-                    _pendingRocket = next;
-                    _nextLaunch = MathF.Max(t, t + explosionDuration + 0.05f - next.FlightTime);
                 }
             }
 
-            var drag = MathF.Exp(-SparkDrag * dt);
+            for (var b = _subShells.Count - 1; b >= 0; b--)
+            {
+                var sub = _subShells[b];
+                sub.X += sub.Vx * dt;
+                sub.Y += sub.Vy * dt;
+                sub.Z += sub.Vz * dt;
+                sub.Vz -= SparkGravity * dt;
+                sub.Age += dt;
+                sub.Trail.Add((sub.X, sub.Y, sub.Z, t));
+                sub.Trail.RemoveAll(p => t - p.T > 0.2f);
+                if (sub.Age >= sub.Fuse)
+                {
+                    AddSphere(sub.X, sub.Y, sub.Z, 16, 0.55f, 0.85f, 1.0f, 1.35f, _ => sub.Colour);
+                    _flashes.Add((t, sub.Colour, 0.05f));
+                    _subShells.RemoveAt(b);
+                }
+            }
+
             for (var s = _sparks.Count - 1; s >= 0; s--)
             {
                 var spark = _sparks[s];
-                spark.Vx *= drag; spark.Vy *= drag; spark.Vz = spark.Vz * drag - SparkGravity * dt;
-                spark.X += spark.Vx * dt; spark.Y += spark.Vy * dt; spark.Z += spark.Vz * dt;
+                var drag = MathF.Exp(-spark.Drag * dt);
+                spark.Vx *= drag;
+                spark.Vy *= drag;
+                spark.Vz = spark.Vz * drag - spark.Gravity * dt;
+                spark.X += spark.Vx * dt;
+                spark.Y += spark.Vy * dt;
+                spark.Z += spark.Vz * dt;
                 spark.Age += dt;
                 if (spark.Age >= spark.Life) _sparks.RemoveAt(s);
             }
@@ -77,19 +148,31 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             frame.Clear();
 
             // Each burst briefly lights the whole tree a little, like a flash lighting up the sky
-            foreach (var (start, colour) in _flashes)
+            foreach (var (start, colour, strength) in _flashes)
             {
-                var a = 0.12f * MathF.Exp(-(t - start) * 10);
+                var a = strength * MathF.Exp(-(t - start) * 10);
                 for (var i = 0; i < tree.Count; i++) frame.Add(i, colour, a);
             }
 
             foreach (var rocket in _rockets)
             {
+                var trailLife = rocket.SpiralRadius > 0 ? 0.35f : 0.25f;
+                var trailPeak = rocket.SpiralRadius > 0 ? 0.75f : 0.5f;
                 Glow(frame, rocket.X, rocket.Y, rocket.Z, RocketColour, 1, 0.006f);
                 foreach (var p in rocket.Trail)
                 {
-                    var fade = 1 - (t - p.T) / 0.25f;
-                    Glow(frame, p.X, p.Y, p.Z, Ember, 0.5f * fade * fade, 0.004f);
+                    var fade = 1 - (t - p.T) / trailLife;
+                    Glow(frame, p.X, p.Y, p.Z, Ember, trailPeak * fade * fade, 0.004f);
+                }
+            }
+
+            foreach (var sub in _subShells)
+            {
+                Glow(frame, sub.X, sub.Y, sub.Z, sub.Colour, 1, 0.008f);
+                foreach (var p in sub.Trail)
+                {
+                    var fade = 1 - (t - p.T) / 0.2f;
+                    Glow(frame, p.X, p.Y, p.Z, sub.Colour, 0.5f * fade * fade, 0.005f);
                 }
             }
 
@@ -101,9 +184,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                            : spark.Colour;
                 var brightness = MathF.Pow(1 - age, 1.2f);
                 if (spark.Glitter) brightness *= 0.3f + 0.7f * _random.NextSingle();
+                if (spark.Crackle && age > 0.58f && _random.NextSingle() < 0.22f)
+                {
+                    colour = Rgb.White;
+                    brightness = 1.25f;
+                }
                 Glow(frame, spark.X, spark.Y, spark.Z, colour, brightness, 0.01f);
-                // A short streak behind it, along the way it's moving
-                for (var k = 1; k <= 2; k++)
+                // A streak behind it, along the way it's moving
+                var steps = spark.LongTrail ? 4 : 2;
+                for (var k = 1; k <= steps; k++)
                 {
                     var back = k * 0.05f;
                     Glow(frame, spark.X - spark.Vx * back, spark.Y - spark.Vy * back, spark.Z - spark.Vz * back, colour, brightness * (0.55f / k), 0.008f);
@@ -111,64 +200,214 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
         }
 
-        private (Rocket Rocket, float FlightTime) CreateRocket()
+        private BurstKind NextBurstKind()
         {
-            // From near the trunk at the bottom, aimed to burst somewhere in the middle of the tree
-            var angle = _random.NextSingle() * Tau;
-            var radius = MathF.Sqrt(_random.NextSingle()) * tree.ConeRadius(0) * 0.5f;
-            var burstHeight = (0.4f + _random.NextSingle() * 0.45f) * tree.ZMax;
-            var rocket = new Rocket { X = radius * MathF.Cos(angle), Y = radius * MathF.Sin(angle), Z = 0 };
-            rocket.Vz = MathF.Sqrt(2 * RocketGravity * burstHeight);
-            var flightTime = rocket.Vz / RocketGravity;
-            // Drift towards the middle so the burst is inside the tree
-            rocket.Vx = -rocket.X * 0.5f / flightTime;
-            rocket.Vy = -rocket.Y * 0.5f / flightTime;
-            return (rocket, flightTime);
+            if (_burstOrder.Count == 0)
+            {
+                var kinds = Enum.GetValues<BurstKind>().OrderBy(_ => _random.Next()).ToList();
+                if (kinds.Count > 1 && kinds[0] == _lastBurstKind)
+                {
+                    (kinds[0], kinds[^1]) = (kinds[^1], kinds[0]);
+                }
+                foreach (var k in kinds) _burstOrder.Enqueue(k);
+            }
+            return _lastBurstKind = _burstOrder.Dequeue();
         }
 
-        private float Burst(Rocket rocket, float t)
+        private Rocket CreateRocket()
+        {
+            var kind = NextBurstKind();
+            var spiral = _random.Next(3) == 0;
+            var angle = _random.NextSingle() * Tau;
+            var radius = MathF.Sqrt(_random.NextSingle()) * tree.ConeRadius(0) * (spiral ? 0.18f : 0.5f);
+            var minFraction = kind switch
+            {
+                BurstKind.Willow => 0.62f,
+                BurstKind.Crossette => 0.55f,
+                _ => 0.52f,
+            };
+            var burstHeight = (minFraction + _random.NextSingle() * (0.86f - minFraction)) * tree.ZMax;
+            var anchorX = radius * MathF.Cos(angle);
+            var anchorY = radius * MathF.Sin(angle);
+            var vz = MathF.Sqrt(2 * RocketGravity * burstHeight);
+            var flightTime = vz / RocketGravity;
+            var drift = spiral ? 1f : 0.5f;
+            var spiralRadius = spiral ? 0.22f : 0f;
+            var spiralPhase = _random.NextSingle() * Tau;
+
+            return new Rocket
+            {
+                AnchorX = anchorX,
+                AnchorY = anchorY,
+                X = anchorX + spiralRadius * MathF.Cos(spiralPhase),
+                Y = anchorY + spiralRadius * MathF.Sin(spiralPhase),
+                Z = 0,
+                // Drift towards the middle so the burst is inside the tree
+                Vx = -anchorX * drift / flightTime,
+                Vy = -anchorY * drift / flightTime,
+                Vz = vz,
+                SpiralRadius = spiralRadius,
+                SpiralSpeed = (_random.Next(2) == 0 ? 1 : -1) * (12f + _random.NextSingle() * 4f),
+                SpiralPhase = spiralPhase,
+                Kind = kind,
+            };
+        }
+
+        private void Burst(Rocket rocket, float t)
         {
             var colours = palette.Palette;
             var colourIndex = _random.Next(colours.Count);
-            var kind = _random.Next(4); // 0 one colour, 1 two colours, 2 gold glitter, 3 a ring
             var main = colours[colourIndex];
-            var second = colours[colourIndex + 1];
-            var gold = new Rgb(1, 0.78f, 0.35f);
-            var count = 60 + _random.Next(30);
+            var second = colours.Count > 1 ? colours[colourIndex + 1] : Rgb.Lerp(main, Rgb.White, 0.7f);
+            var count = 60 + _random.Next(25);
+            var flashColour = main;
 
-            // For a ring: two directions spanning a randomly tilted plane
-            var (ax, ay, az) = RandomDirection();
-            var (bx, by, bz) = Normalise(Cross((ax, ay, az), RandomDirection()));
-            var (cx, cy, cz) = Cross((ax, ay, az), (bx, by, bz));
+            switch (rocket.Kind)
+            {
+                case BurstKind.Peony:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.9f, 1.3f, 1.4f, 2.0f, _ => main);
+                    break;
 
-            var maxLife = 0.5f; // at least as long as the flash
+                case BurstKind.DoubleShell:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, 28, 0.45f, 0.65f, 1.2f, 1.6f, _ => second);
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, 55, 1.05f, 1.35f, 1.5f, 2.0f, _ => main);
+                    break;
+
+                case BurstKind.GoldGlitter:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.85f, 1.25f, 1.6f, 2.2f, _ => Gold, glitter: true);
+                    flashColour = Gold;
+                    break;
+
+                case BurstKind.Ring:
+                {
+                    var (_, b, c) = RandomBasis();
+                    AddRing(rocket.X, rocket.Y, rocket.Z, b, c, 56, 1.15f, 1.5f, 1.9f, main);
+                    break;
+                }
+
+                case BurstKind.CrossedRings:
+                {
+                    var (a, b, c) = RandomBasis();
+                    AddRing(rocket.X, rocket.Y, rocket.Z, b, c, 34, 1.15f, 1.5f, 1.9f, main);
+                    AddRing(rocket.X, rocket.Y, rocket.Z, a, b, 34, 1.15f, 1.5f, 1.9f, second);
+                    break;
+                }
+
+                case BurstKind.Willow:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, 60, 0.5f, 0.85f, 2.0f, 2.5f, _ => WillowGold,
+                              longTrail: true, drag: 1.15f, gravity: 1.05f);
+                    flashColour = WillowGold;
+                    break;
+
+                case BurstKind.Rainbow:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.95f, 1.35f, 1.5f, 2.0f,
+                              n => colours.Sample(n / (float)count), longTrail: true);
+                    break;
+
+                case BurstKind.Palm:
+                {
+                    var arms = 9 + _random.Next(3);
+                    var baseAngle = _random.NextSingle() * Tau;
+                    ReadOnlySpan<float> tiers = [0.82f, 0.96f, 1.10f, 1.22f, 1.34f];
+                    for (var arm = 0; arm < arms; arm++)
+                    {
+                        var a = baseAngle + arm * Tau / arms + (_random.NextSingle() - 0.5f) * 0.2f;
+                        var z = 0.15f + _random.NextSingle() * 0.65f;
+                        var r = MathF.Sqrt(1 - z * z);
+                        float dx = r * MathF.Cos(a), dy = r * MathF.Sin(a);
+                        foreach (var tier in tiers)
+                        {
+                            var speed = tier + (_random.NextSingle() - 0.5f) * 0.04f;
+                            _sparks.Add(new Spark
+                            {
+                                X = rocket.X, Y = rocket.Y, Z = rocket.Z,
+                                Vx = dx * speed, Vy = dy * speed, Vz = z * speed,
+                                Life = 1.55f + _random.NextSingle() * 0.4f,
+                                Colour = main,
+                                LongTrail = true,
+                            });
+                        }
+                    }
+                    break;
+                }
+
+                case BurstKind.Crossette:
+                {
+                    var arms = 5;
+                    var baseAngle = _random.NextSingle() * Tau;
+                    for (var k = 0; k < arms; k++)
+                    {
+                        var a = baseAngle + k * Tau / arms + (_random.NextSingle() - 0.5f) * 0.25f;
+                        var hSpeed = 0.65f + _random.NextSingle() * 0.2f;
+                        _subShells.Add(new SubShell
+                        {
+                            X = rocket.X, Y = rocket.Y, Z = rocket.Z,
+                            Vx = hSpeed * MathF.Cos(a),
+                            Vy = hSpeed * MathF.Sin(a),
+                            Vz = 0.45f + _random.NextSingle() * 0.3f,
+                            Fuse = 0.32f + _random.NextSingle() * 0.08f,
+                            Colour = colours[colourIndex + k],
+                        });
+                    }
+                    break;
+                }
+
+                case BurstKind.Crackle:
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.9f, 1.25f, 1.5f, 2.0f, _ => main, crackle: true);
+                    break;
+            }
+
+            _flashes.Add((t, flashColour, 0.12f));
+        }
+
+        private void AddSphere(float x, float y, float z, int count, float minSpeed, float maxSpeed, float minLife, float maxLife,
+                               Func<int, Rgb> colourFor, bool glitter = false, bool crackle = false, bool longTrail = false,
+                               float drag = SparkDrag, float gravity = SparkGravity)
+        {
             for (var n = 0; n < count; n++)
             {
-                float dx, dy, dz, speed;
-                if (kind == 3)
-                {
-                    var a = n * Tau / count;
-                    (dx, dy, dz) = (bx * MathF.Cos(a) + cx * MathF.Sin(a), by * MathF.Cos(a) + cy * MathF.Sin(a), bz * MathF.Cos(a) + cz * MathF.Sin(a));
-                    speed = 1.15f;
-                }
-                else
-                {
-                    (dx, dy, dz) = RandomDirection();
-                    speed = 0.9f + _random.NextSingle() * 0.4f;
-                }
-                var life = 1.4f + _random.NextSingle() * 0.7f;
-                if (life > maxLife) maxLife = life;
+                var (dx, dy, dz) = RandomDirection();
+                var speed = minSpeed + _random.NextSingle() * (maxSpeed - minSpeed);
                 _sparks.Add(new Spark
                 {
-                    X = rocket.X, Y = rocket.Y, Z = rocket.Z,
+                    X = x, Y = y, Z = z,
                     Vx = dx * speed, Vy = dy * speed, Vz = dz * speed,
-                    Life = life,
-                    Colour = kind == 2 ? gold : kind == 1 && n % 2 == 1 ? second : main,
-                    Glitter = kind == 2,
+                    Life = minLife + _random.NextSingle() * (maxLife - minLife),
+                    Colour = colourFor(n),
+                    Glitter = glitter,
+                    Crackle = crackle,
+                    LongTrail = longTrail,
+                    Drag = drag,
+                    Gravity = gravity,
                 });
             }
-            _flashes.Add((t, kind == 2 ? gold : main));
-            return maxLife;
+        }
+
+        private void AddRing(float x, float y, float z, (float X, float Y, float Z) u, (float X, float Y, float Z) v,
+                             int count, float speed, float minLife, float maxLife, Rgb colour)
+        {
+            for (var n = 0; n < count; n++)
+            {
+                var a = n * Tau / count;
+                float ca = MathF.Cos(a), sa = MathF.Sin(a);
+                _sparks.Add(new Spark
+                {
+                    X = x, Y = y, Z = z,
+                    Vx = (u.X * ca + v.X * sa) * speed,
+                    Vy = (u.Y * ca + v.Y * sa) * speed,
+                    Vz = (u.Z * ca + v.Z * sa) * speed,
+                    Life = minLife + _random.NextSingle() * (maxLife - minLife),
+                    Colour = colour,
+                });
+            }
+        }
+
+        private ((float X, float Y, float Z) A, (float X, float Y, float Z) B, (float X, float Y, float Z) C) RandomBasis()
+        {
+            var a = RandomDirection();
+            var b = Normalise(Cross(a, RandomDirection()));
+            var c = Cross(a, b);
+            return (a, b, c);
         }
 
         private void Glow(ColourBuffer frame, float x, float y, float z, Rgb colour, float brightness, float size)

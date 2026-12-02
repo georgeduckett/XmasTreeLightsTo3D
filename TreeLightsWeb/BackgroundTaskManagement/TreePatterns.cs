@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Microsoft.AspNetCore.SignalR;
 using TreeLightsWeb.BackgroundTaskManagement.Effects;
 using TreeLightsWeb.Settings;
@@ -103,7 +104,149 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             finally
             {
                 if (_showcaseEffect == se) _showcaseEffect = null;
+                (effect as IDisposable)?.Dispose();
             }
         }
+
+        private interface IClassicCanvas
+        {
+            IReadOnlyList<Vector3> LedCoordinates { get; }
+            int LedIndexStart { get; }
+            int LedIndexEnd { get; }
+            void SetLedColour(int ledIndex, RGBValue colour);
+            void SetAllLeds(RGBValue colour);
+            void SetLedsColours(WledClient.LedUpdate[] updates);
+            void SetLedsColours(Func<Vector3, RGBValue> func);
+            Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct);
+            Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0);
+        }
+
+        private sealed class WledCanvas(TreePatterns patterns, WledTreeClient client) : IClassicCanvas
+        {
+            public IReadOnlyList<Vector3> LedCoordinates => client.LedCoordinates;
+            public int LedIndexStart => client.LedIndexStart;
+            public int LedIndexEnd => client.LedIndexEnd;
+            public void SetLedColour(int ledIndex, RGBValue colour) => client.SetLedColour(ledIndex, colour);
+            public void SetAllLeds(RGBValue colour) => client.SetAllLeds(colour);
+            public void SetLedsColours(WledClient.LedUpdate[] updates) => client.SetLedsColours(updates);
+            public void SetLedsColours(Func<Vector3, RGBValue> func) => client.SetLedsColours(func);
+            public Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct) =>
+                client.FadeLight(ledIndex, durationMs, to, ct);
+            public Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0) =>
+                patterns.ApplyUpdate(client, ct, delayBeforeMS, delayAfterMS);
+        }
+
+        private sealed class BufferCanvas(IReadOnlyList<Vector3> coordinates) : IClassicCanvas
+        {
+            private readonly RGBValue[] _staging = new RGBValue[coordinates.Count];
+            private readonly RGBValue[] _committed = new RGBValue[coordinates.Count];
+            private readonly object _lock = new();
+            private long _lastUpdate;
+            private long _minTicksForNextUpdate;
+
+            public IReadOnlyList<Vector3> LedCoordinates => coordinates;
+            public int LedIndexStart => 0;
+            public int LedIndexEnd => coordinates.Count;
+
+            public void SetLedColour(int ledIndex, RGBValue colour) => _staging[ledIndex] = colour;
+
+            public void SetAllLeds(RGBValue colour) => Array.Fill(_staging, colour);
+
+            public void SetLedsColours(WledClient.LedUpdate[] updates)
+            {
+                foreach (var update in updates) _staging[update.LedIndex] = update.NewColour;
+            }
+
+            public void SetLedsColours(Func<Vector3, RGBValue> func)
+            {
+                for (var i = 0; i < coordinates.Count; i++) _staging[i] = func(coordinates[i]);
+            }
+
+            public async Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct)
+            {
+                var from = _staging[ledIndex];
+                var startTime = Environment.TickCount64;
+                var endTime = startTime + durationMs;
+                while (!ct.IsCancellationRequested)
+                {
+                    var now = Environment.TickCount64;
+                    if (now >= endTime) break;
+                    var progress = (now - startTime) / (double)durationMs;
+                    SetLedColour(ledIndex, (RGBValue)(((to - from) * progress) + from));
+                    await ApplyUpdate(ct, delayAfterMS: 20);
+                }
+                SetLedColour(ledIndex, to);
+                await ApplyUpdate(ct);
+            }
+
+            public async Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0)
+            {
+                var now = Environment.TickCount64;
+                var waitUntil = Math.Max(_lastUpdate + delayBeforeMS, _minTicksForNextUpdate);
+                if (now < waitUntil)
+                {
+                    try
+                    {
+                        await Task.Delay((int)(waitUntil - now), ct);
+                    }
+                    catch (TaskCanceledException) { }
+                    now = Environment.TickCount64;
+                }
+                if (ct.IsCancellationRequested) return;
+                lock (_lock) Array.Copy(_staging, _committed, _staging.Length);
+                _lastUpdate = now;
+                _minTicksForNextUpdate = now + delayAfterMS;
+            }
+
+            public void CopyTo(ColourBuffer frame)
+            {
+                lock (_lock)
+                {
+                    for (var i = 0; i < _committed.Length; i++)
+                    {
+                        var c = _committed[i];
+                        frame.Set(i, c.Red / 255f, c.Green / 255f, c.Blue / 255f);
+                    }
+                }
+            }
+        }
+
+        private class ShowcaseClassicEffect : ITreeEffect, IDisposable
+        {
+            private readonly BufferCanvas _canvas;
+            private readonly CancellationTokenSource _cts = new();
+            private readonly Task _runner;
+
+            public ShowcaseClassicEffect(TreeGeometry tree, Func<IClassicCanvas, CancellationToken, ValueTask> run)
+            {
+                _canvas = new BufferCanvas(tree.Coordinates);
+                _runner = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await run(_canvas, _cts.Token);
+                    }
+                    catch (OperationCanceledException) { }
+                });
+            }
+
+            public bool IsFinished => _runner.IsCompleted;
+
+            public void Render(float t, float dt, ColourBuffer frame) => _canvas.CopyTo(frame);
+
+            public void Dispose()
+            {
+                _cts.Cancel();
+                _runner.ContinueWith(_ => _cts.Dispose(), TaskScheduler.Default);
+            }
+        }
+
+        private sealed class ShowcaseCompletableClassicEffect(
+            TreeGeometry tree, Func<IClassicCanvas, CancellationToken, ValueTask> run)
+            : ShowcaseClassicEffect(tree, run), ICompletableEffect;
+
+        private static ITreeEffect ClassicEffect(TreeGeometry tree, Func<IClassicCanvas, CancellationToken, ValueTask> run,
+                                                 bool waitForCompletion = false) =>
+            waitForCompletion ? new ShowcaseCompletableClassicEffect(tree, run) : new ShowcaseClassicEffect(tree, run);
     }
 }

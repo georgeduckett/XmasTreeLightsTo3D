@@ -91,27 +91,43 @@
         } else if (state.name === 'Showcase' && !showcase) {
             detail.textContent = 'Starting the Showcase.';
         } else if (showcase) {
-            const shown = secondsSince(showcase.elapsedSeconds);
-            const left = Math.max(0, Math.ceil(showcase.seconds - shown));
+            const timed = showcase.seconds != null;
             const next = showcase.nextName && showcase.nextName !== showcase.name ? showcase.nextLabel : null;
-            detail.textContent = left <= 0
-                ? (next ? `Changing to ${next} now.` : 'Changing now.')
-                : next
-                    ? `Currently showing ${showcase.label}; changing to ${next} in ${left} second${left === 1 ? '' : 's'}.`
-                    : `Currently showing ${showcase.label}; changing in ${left} second${left === 1 ? '' : 's'}.`;
-            progressFill.style.width = `${Math.min(100, Math.max(0, shown / showcase.seconds * 100))}%`;
+            progress.hidden = !timed;
+            countdown.hidden = !timed;
+            if (timed) {
+                const shown = secondsSince(showcase.elapsedSeconds);
+                const left = Math.max(0, Math.ceil(showcase.seconds - shown));
+                detail.textContent = left <= 0
+                    ? (next ? `Changing to ${next} now.` : 'Changing now.')
+                    : next
+                        ? `Currently showing ${showcase.label}; changing to ${next} in ${left} second${left === 1 ? '' : 's'}.`
+                        : `Currently showing ${showcase.label}; changing in ${left} second${left === 1 ? '' : 's'}.`;
+                progressFill.style.width = `${Math.min(100, Math.max(0, shown / showcase.seconds * 100))}%`;
+                countdown.textContent = left <= 0 ? 'Changing…' : `${formatCountdown(left)} left`;
+                if (showcaseMeta) {
+                    showcaseMeta.textContent = next
+                        ? `Now: ${showcase.label} · Next: ${next} (${formatCountdown(left)})`
+                        : `Now: ${showcase.label} (${formatCountdown(left)})`;
+                }
+            } else {
+                detail.textContent = next
+                    ? `Currently showing ${showcase.label}; changing to ${next} when it finishes.`
+                    : `Currently showing ${showcase.label}; repeating when it finishes.`;
+                progressFill.style.width = '0%';
+                countdown.textContent = '';
+                if (showcaseMeta) {
+                    showcaseMeta.textContent = next
+                        ? `Now: ${showcase.label} · Next: ${next}`
+                        : `Now: ${showcase.label}`;
+                }
+            }
             if (next) {
                 const strong = document.createElement('strong');
                 strong.textContent = next;
                 nextLabel.replaceChildren(document.createTextNode('Next: '), strong);
             } else {
                 nextLabel.textContent = `Repeating ${showcase.label}`;
-            }
-            countdown.textContent = left <= 0 ? 'Changing…' : `${formatCountdown(left)} left`;
-            if (showcaseMeta) {
-                showcaseMeta.textContent = next
-                    ? `Now: ${showcase.label} · Next: ${next} (${formatCountdown(left)})`
-                    : `Now: ${showcase.label} (${formatCountdown(left)})`;
             }
             return;
         } else {
