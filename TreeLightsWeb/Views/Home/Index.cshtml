@@ -80,7 +80,7 @@
             }
             @* Each tile plays its animation without leaving the page (or, without scripts, through its own address) *@
             <form class="tiles" method="get">
-                @foreach (var animation in group)
+                @foreach (var animation in group.OrderBy(a => a.Label))
                 {
                     if (animation.Page != null)
                     {

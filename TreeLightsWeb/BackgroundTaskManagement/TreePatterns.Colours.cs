@@ -19,8 +19,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             [FromPalette("First ball", p => p[0]), FromPalette("Second ball", p => p[1]), FromPalette("Third ball", p => p[2])]);
         private static readonly ColourScheme SnakeColours = new(nameof(Snake), "Snake",
             [FromPalette("Head", p => Rgb.Lerp(SnakeBody(p), Rgb.White, 0.6f)), FromPalette("Body", SnakeBody), FromPalette("Apple", p => p[0])]);
-        private static readonly ColourScheme FireworksColours = new(nameof(Fireworks), "Fireworks",
-            [Fixed("Rocket", "#FFFFFF"), ThroughPalette("Bursts")]);
         private static readonly ColourScheme LighthouseColours = new(nameof(Lighthouse), "Lighthouse", [ThroughPalette("Beam")]);
         private static readonly ColourScheme FireColours = new(nameof(Fire), "Fire",
             [Fixed("Heart of the fire", "#FFFF66"), Fixed("Flames", "#FFE500"), Fixed("Flame tips", "#F51200")]);
@@ -35,6 +33,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             [ThroughPalette("Liquid"), Fixed("Foam", "#FFFFFF")]);
         private static readonly ColourScheme FairiesColours = new(nameof(Fairies), "Fairies",
             [FromPalette("First fairy", p => p[0]), FromPalette("Second fairy", p => p[1]), FromPalette("Third fairy", p => p[2])]);
+        private static readonly ColourScheme FireworksColours = new(nameof(Fireworks), "Fireworks",
+            [Fixed("Rocket", "#FFD999"), ThroughPalette("Bursts"), Fixed("Gold", "#FFC759"), Fixed("Embers", "#FF590D")]);
         private static readonly ColourScheme LavaLampColours = new(nameof(LavaLamp), "Lava Lamp",
             [FromPalette("Wax", p => p[0]), FromPalette("Liquid", p => p.Count > 1 ? p[1] : new Rgb(0.55f, 0, 1))]);
         private static readonly ColourScheme ScrollingTextColours = new(nameof(ScrollingText), "Scrolling Text", [ThroughPalette("Letters")]);
@@ -44,9 +44,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>The animations that can be given their own colours, in the order the Configuration page lists them.</summary>
         public static IReadOnlyList<ColourScheme> ColourSchemes { get; } =
         [
-            RotateAroundAxisColours, RotateDynamicColours, BallsColours, SnakeColours, FireworksColours, LighthouseColours, FireColours,
+            RotateAroundAxisColours, RotateDynamicColours, BallsColours, SnakeColours, LighthouseColours, FireColours,
             SpinningCubeColours, LightningColours, SnowfallColours, OrbitingSunColours, SloshingLiquidColours, FairiesColours,
-            LavaLampColours, ScrollingTextColours, MusicColours,
+            FireworksColours, LavaLampColours, ScrollingTextColours, MusicColours,
         ];
 
         public static ColourScheme? FindColourScheme(string? name) =>
@@ -59,7 +59,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(RotateDynamic) => RotateDynamic,
             nameof(Balls) => Balls,
             nameof(Snake) => Snake,
-            nameof(Fireworks) => Fireworks,
             nameof(Lighthouse) => Lighthouse,
             nameof(Fire) => Fire,
             nameof(SpinningCube) => SpinningCube,
@@ -68,6 +67,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(OrbitingSun) => OrbitingSun,
             nameof(SloshingLiquid) => SloshingLiquid,
             nameof(Fairies) => Fairies,
+            nameof(Fireworks) => Fireworks,
             nameof(LavaLamp) => LavaLamp,
             nameof(ScrollingText) => (client, cancellationToken) => ScrollingText(client, cancellationToken, null),
             nameof(MusicReactive) => MusicReactive,

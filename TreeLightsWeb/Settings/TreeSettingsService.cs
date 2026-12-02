@@ -13,6 +13,9 @@ namespace TreeLightsWeb.Settings
     {
         public const double MinSpeed = 0.25, MaxSpeed = 4.0;
 
+        /// <summary>The version of the settings this version of the app saves (see <see cref="TreeSettings.Version"/>).</summary>
+        public const int SettingsVersion = 1;
+
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
         private readonly string _path;
@@ -120,8 +123,44 @@ namespace TreeLightsWeb.Settings
                 _logger.LogWarning(ex, "Couldn't read the settings in {Path}, so the defaults are being used.", _path);
                 settings = new TreeSettings();
             }
+            Upgrade(settings);
             Tidy(settings);
             return settings;
+        }
+
+        /// <summary>Brings settings saved by an older version of the app up to date.</summary>
+        private static void Upgrade(TreeSettings settings)
+        {
+            if (settings.Version < 1)
+            {
+                // Particle Fireworks replaced the classic Fireworks and took its name, so whether Particle Fireworks was left
+                // out of the Showcase, and its speed, are now Fireworks' (the classic Fireworks' go). Colours chosen for the
+                // classic Fireworks stay: the new one has a rocket and bursts too.
+                Rename(settings, "ParticleFireworks", "Fireworks");
+            }
+            settings.Version = SettingsVersion;
+        }
+
+        /// <summary>
+        /// Moves whether an animation's left out of the Showcase, and its speed, to its new name, replacing those of an
+        /// animation that had that name before.
+        /// </summary>
+        private static void Rename(TreeSettings settings, string from, string to)
+        {
+            static bool Is(string? name, string animation) => string.Equals(name?.Trim(), animation, StringComparison.OrdinalIgnoreCase);
+
+            if (settings.ShowcaseExcluded is { } excluded)
+            {
+                var leftOut = excluded.Any(name => Is(name, from));
+                excluded.RemoveAll(name => Is(name, from) || Is(name, to));
+                if (leftOut) excluded.Add(to);
+            }
+            if (settings.AnimationSpeeds is { } speeds)
+            {
+                var moving = speeds.Where(s => Is(s.Key, from)).Select(s => s.Value).Take(1).ToList();
+                foreach (var key in speeds.Keys.Where(k => Is(k, from) || Is(k, to)).ToList()) speeds.Remove(key);
+                if (moving.Count > 0) speeds[to] = moving[0];
+            }
         }
 
         private void Save(TreeSettings settings)

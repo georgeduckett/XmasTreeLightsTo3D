@@ -150,8 +150,6 @@ namespace TreeLightsWeb.Controllers
 
         public Task<IActionResult> Binary() => PlayAndReturn(nameof(Binary));
 
-        public Task<IActionResult> Fireworks() => PlayAndReturn(nameof(Fireworks));
-
         public Task<IActionResult> Showcase() => PlayAndReturn(nameof(Showcase));
         public Task<IActionResult> ColourSpiral() => PlayAndReturn(nameof(ColourSpiral));
         public Task<IActionResult> CandyCane() => PlayAndReturn(nameof(CandyCane));
@@ -165,7 +163,9 @@ namespace TreeLightsWeb.Controllers
         public Task<IActionResult> OrbitingSun() => PlayAndReturn(nameof(OrbitingSun));
         public Task<IActionResult> SloshingLiquid() => PlayAndReturn(nameof(SloshingLiquid));
         public Task<IActionResult> Fairies() => PlayAndReturn(nameof(Fairies));
-        public Task<IActionResult> ParticleFireworks() => PlayAndReturn(nameof(ParticleFireworks));
+        public Task<IActionResult> Fireworks() => PlayAndReturn(nameof(Fireworks));
+        /// <summary>What Fireworks was called before it replaced the classic Fireworks (kept for anything that still calls it).</summary>
+        public Task<IActionResult> ParticleFireworks() => PlayAndReturn(nameof(Fireworks));
         public Task<IActionResult> LavaLamp() => PlayAndReturn(nameof(LavaLamp));
 
         /// <summary>Shows the text (or the palette's message) on the front of the tree, as set on the Configuration page.</summary>

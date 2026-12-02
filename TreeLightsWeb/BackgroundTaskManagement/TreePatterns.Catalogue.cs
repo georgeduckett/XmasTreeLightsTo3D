@@ -31,7 +31,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(OrbitingSun), "Orbiting Sun", "A sun circling the tree, with a day side and a night side.", EffectsGroup),
             new(nameof(SloshingLiquid), "Sloshing Liquid", "The tree filling with liquid that sloshes about and drains.", EffectsGroup),
             new(nameof(Fairies), "Fairies", "Three fairies spiralling up, trailing light.", EffectsGroup),
-            new(nameof(ParticleFireworks), "Particle Fireworks", "Rockets bursting into showers of falling sparks.", EffectsGroup),
+            new(nameof(Fireworks), "Fireworks", "Rockets bursting into showers of falling sparks.", EffectsGroup),
             new(nameof(LavaLamp), "Lava Lamp", "Blobs of glowing wax rising and sinking.", EffectsGroup),
             new(nameof(ScrollingText), "Scrolling Text", "A message scrolling across the front of the tree.", WordsGroup),
             new(nameof(Pictures), "Pictures", "A star, a heart, a snowflake and a present on the front, then any of your own.", WordsGroup),
@@ -42,13 +42,25 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(Balls), "Balls", "Three coloured balls bouncing around inside the tree.", ClassicsGroup),
             new(nameof(Snake), "Snake", "The game of Snake in 3D, playing itself.", ClassicsGroup),
             new(nameof(Contagion), "Contagion", "Colour spreading out from light to light.", ClassicsGroup),
-            new(nameof(Fireworks), "Fireworks", "Rockets climbing up the tree and bursting.", ClassicsGroup),
             new(nameof(SweepPlanes), "Sweep Planes", "A white plane sweeping up, across and through the tree.", TestsGroup),
             new(nameof(Binary), "Flash Binary", "Every light flashing its number in binary.", TestsGroup),
         ];
 
-        public static AnimationInfo? FindAnimation(string? name) =>
-            Catalogue.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+        /// <summary>
+        /// Names animations used to have, and what they're called now, so anything still using an old name (e.g. another
+        /// application calling /Home/ParticleFireworks) gets the animation it meant.
+        /// </summary>
+        private static readonly Dictionary<string, string> FormerNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            // Particle Fireworks replaced the classic Fireworks, and took its name
+            ["ParticleFireworks"] = nameof(Fireworks),
+        };
+
+        public static AnimationInfo? FindAnimation(string? name)
+        {
+            if (name != null && FormerNames.TryGetValue(name, out var current)) name = current;
+            return Catalogue.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+        }
 
         /// <summary>Every animation whose speed can be set on the Configuration page, in the home page's order.</summary>
         public static IReadOnlyList<AnimationInfo> SpeedAnimations { get; } =
@@ -83,7 +95,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(OrbitingSun) => OrbitingSun,
             nameof(SloshingLiquid) => SloshingLiquid,
             nameof(Fairies) => Fairies,
-            nameof(ParticleFireworks) => ParticleFireworks,
+            nameof(Fireworks) => Fireworks,
             nameof(LavaLamp) => LavaLamp,
             nameof(ScrollingText) => (client, cancellationToken) => ScrollingText(client, cancellationToken, text),
             nameof(Pictures) => Pictures,
@@ -92,7 +104,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(Balls) => Balls,
             nameof(Snake) => Snake,
             nameof(Contagion) => Contagion,
-            nameof(Fireworks) => Fireworks,
             nameof(SweepPlanes) => SweepPlanes,
             nameof(Binary) => Binary,
             _ => null,

@@ -6,19 +6,17 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// Fireworks: rockets with a trail (straight or spiralling) climb from the base to burst in the upper half of the
     /// tree into varied displays (peonies, double shells, glitter, rings, crossed rings, willows, rainbows, palms,
     /// crossettes and crackle). Each firework finishes completely before the next one launches.
+    /// Its colours: "Rocket" (the rocket climbing), "Bursts" (the palette's colours, a different one for each firework, or
+    /// the one colour they've been given), "Gold" (the gold glitter and willows, and the crackle's pops, which are paler)
+    /// and "Embers" (the rockets' trails, and what sparks fade to as they burn out).
     /// </summary>
-    public sealed class ParticleFireworksEffect(TreeGeometry tree, IPaletteSource palette) : ITreeEffect
+    public sealed class FireworksEffect(TreeGeometry tree, AnimationColours colours) : ITreeEffect
     {
         private const float RocketGravity = 2.2f;   // tree units/s² (the tree is about 2 wide)
         private const float SparkGravity = 0.9f;
         private const float SparkDrag = 1.6f;       // per second
-        private static readonly Rgb Ember = new(1, 0.35f, 0.05f);
-        private static readonly Rgb RocketColour = new(1, 0.85f, 0.6f);
-        private static readonly Rgb Gold = new(1, 0.78f, 0.35f);
-        private static readonly Rgb WillowGold = new(1, 0.86f, 0.55f);
-        // A crackling star ends with a pop: one quick, small flash of white-gold where it is, and then it's gone
+        // A crackling star ends with a pop: one quick, small flash (pale gold) where it is, and then it's gone
         private const float PopSeconds = 0.09f;
-        private static readonly Rgb PopColour = new(1, 0.9f, 0.7f);
 
         private enum BurstKind
         {
@@ -160,15 +158,20 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             // it would show as every LED blinking on and off)
             frame.Clear();
 
+            // (Read each frame, so a change on the Configuration page shows straight away)
+            var rocketColour = colours["Rocket"];
+            var embers = colours["Embers"];
+            var popColour = Rgb.Lerp(colours["Gold"], Rgb.White, 0.5f);
+
             foreach (var rocket in _rockets)
             {
                 var trailLife = rocket.SpiralRadius > 0 ? 0.35f : 0.25f;
                 var trailPeak = rocket.SpiralRadius > 0 ? 0.75f : 0.5f;
-                Glow(frame, rocket.X, rocket.Y, rocket.Z, RocketColour, 1, 0.006f);
+                Glow(frame, rocket.X, rocket.Y, rocket.Z, rocketColour, 1, 0.006f);
                 foreach (var p in rocket.Trail)
                 {
                     var fade = 1 - (t - p.T) / trailLife;
-                    Glow(frame, p.X, p.Y, p.Z, Ember, trailPeak * fade * fade, 0.004f);
+                    Glow(frame, p.X, p.Y, p.Z, embers, trailPeak * fade * fade, 0.004f);
                 }
             }
 
@@ -186,7 +189,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             {
                 var age = spark.Age / spark.Life;
                 var colour = age < 0.08f ? Rgb.Lerp(Rgb.White, spark.Colour, age / 0.08f)
-                           : age > 0.7f ? Rgb.Lerp(spark.Colour, Ember, (age - 0.7f) / 0.3f)
+                           : age > 0.7f ? Rgb.Lerp(spark.Colour, embers, (age - 0.7f) / 0.3f)
                            : spark.Colour;
                 var brightness = MathF.Pow(1 - age, 1.2f);
                 if (spark.Glitter) brightness *= 0.3f + 0.7f * _random.NextSingle();
@@ -205,7 +208,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             foreach (var (x, y, z, start) in _pops)
             {
                 var fade = 1 - (t - start) / PopSeconds;
-                Glow(frame, x, y, z, PopColour, fade * fade, 0.004f);
+                Glow(frame, x, y, z, popColour, fade * fade, 0.004f);
             }
         }
 
@@ -264,10 +267,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private void Burst(Rocket rocket)
         {
-            var colours = palette.Palette;
-            var colourIndex = _random.Next(colours.Count);
-            var main = colours[colourIndex];
-            var second = colours.Count > 1 ? colours[colourIndex + 1] : Rgb.Lerp(main, Rgb.White, 0.7f);
+            // The bursts' colours: the palette's, or the one colour they've been given
+            var burstColours = colours.Own("Bursts") is { } own ? new PaletteSampler([own], 0) : colours.Palette;
+            var colourIndex = _random.Next(burstColours.Count);
+            var main = burstColours[colourIndex];
+            var second = burstColours.Count > 1 ? burstColours[colourIndex + 1] : Rgb.Lerp(main, Rgb.White, 0.7f);
+            var gold = colours["Gold"];
             var count = 60 + _random.Next(25);
 
             switch (rocket.Kind)
@@ -282,7 +287,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     break;
 
                 case BurstKind.GoldGlitter:
-                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.85f, 1.25f, 1.6f, 2.2f, _ => Gold, glitter: true);
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.85f, 1.25f, 1.6f, 2.2f, _ => gold, glitter: true);
                     break;
 
                 case BurstKind.Ring:
@@ -301,13 +306,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 }
 
                 case BurstKind.Willow:
-                    AddSphere(rocket.X, rocket.Y, rocket.Z, 60, 0.5f, 0.85f, 2.0f, 2.5f, _ => WillowGold,
+                    AddSphere(rocket.X, rocket.Y, rocket.Z, 60, 0.5f, 0.85f, 2.0f, 2.5f, _ => Rgb.Lerp(gold, Rgb.White, 0.3f),
                               longTrail: true, drag: 1.15f, gravity: 1.05f);
                     break;
 
                 case BurstKind.Rainbow:
                     AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.95f, 1.35f, 1.5f, 2.0f,
-                              n => colours.Sample(n / (float)count), longTrail: true);
+                              n => burstColours.Sample(n / (float)count), longTrail: true);
                     break;
 
                 case BurstKind.Palm:
@@ -352,7 +357,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                             Vy = hSpeed * MathF.Sin(a),
                             Vz = 0.45f + _random.NextSingle() * 0.3f,
                             Fuse = 0.32f + _random.NextSingle() * 0.08f,
-                            Colour = colours[colourIndex + k],
+                            Colour = burstColours[colourIndex + k],
                         });
                     }
                     break;

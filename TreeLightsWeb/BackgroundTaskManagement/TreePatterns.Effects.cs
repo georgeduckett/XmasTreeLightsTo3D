@@ -12,10 +12,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             (nameof(ColourSpiral), "Colour Spiral"), (nameof(CandyCane), "Candy Cane"), (nameof(Lighthouse), "Lighthouse"),
             (nameof(Plasma), "Plasma"), (nameof(Fire), "Fire"), (nameof(Ripples), "Ripples"), (nameof(SpinningCube), "Spinning Cube"),
             (nameof(Lightning), "Lightning"), (nameof(Snowfall), "Snowfall"), (nameof(OrbitingSun), "Orbiting Sun"),
-            (nameof(SloshingLiquid), "Sloshing Liquid"), (nameof(Fairies), "Fairies"), (nameof(ParticleFireworks), "Particle Fireworks"),
+            (nameof(SloshingLiquid), "Sloshing Liquid"), (nameof(Fairies), "Fairies"), (nameof(Fireworks), "Fireworks"),
             (nameof(LavaLamp), "Lava Lamp"), (nameof(ScrollingText), "Scrolling Text"), (nameof(Pictures), "Pictures"),
             (nameof(RotateAroundAxis), "Rotate Around Axis"), (nameof(RotateDynamic), "Rotate Dynamic"), (nameof(Balls), "Balls"),
-            (nameof(Snake), "Snake"), (nameof(Contagion), "Contagion"), (nameof(Fireworks), "Fireworks"),
+            (nameof(Snake), "Snake"), (nameof(Contagion), "Contagion"),
         ];
 
         /// <summary>Makes the effect with the given name (from <see cref="ShowcaseEffects"/>), using the current settings.</summary>
@@ -33,7 +33,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(OrbitingSun) => new OrbitingSunEffect(tree, _settings.ColoursFor(OrbitingSunColours)),
             nameof(SloshingLiquid) => new SloshingLiquidEffect(tree, _settings.ColoursFor(SloshingLiquidColours)),
             nameof(Fairies) => new FairiesEffect(tree, _settings.ColoursFor(FairiesColours)),
-            nameof(ParticleFireworks) => new ParticleFireworksEffect(tree, _settings),
+            nameof(Fireworks) => new FireworksEffect(tree, _settings.ColoursFor(FireworksColours)),
             nameof(LavaLamp) => new LavaLampEffect(tree, _settings.ColoursFor(LavaLampColours)),
             nameof(ScrollingText) => new ScrollingTextEffect(tree, _settings.Message, _settings.Orientation, _settings.ColoursFor(ScrollingTextColours)),
             nameof(Pictures) => new PicturesEffect(tree, _settings.Orientation, Path.Combine(_environment.WebRootPath, "Pictures")),
@@ -42,7 +42,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(Balls) => ClassicEffect(tree, Balls),
             nameof(Snake) => ClassicEffect(tree, (canvas, ct) => Snake(canvas, ct, singleRound: true), waitForCompletion: true),
             nameof(Contagion) => ClassicEffect(tree, Contagion),
-            nameof(Fireworks) => ClassicEffect(tree, (canvas, ct) => Fireworks(canvas, ct, inShowcase: true)),
             _ => throw new ArgumentException($"There's no effect called {name}", nameof(name)),
         };
 
@@ -61,7 +60,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         public ValueTask OrbitingSun(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(OrbitingSun));
         public ValueTask SloshingLiquid(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(SloshingLiquid));
         public ValueTask Fairies(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(Fairies));
-        public ValueTask ParticleFireworks(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(ParticleFireworks));
+        public ValueTask Fireworks(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(Fireworks));
         public ValueTask LavaLamp(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(LavaLamp));
         public ValueTask Pictures(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(Pictures));
 

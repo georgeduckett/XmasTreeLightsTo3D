@@ -4,6 +4,12 @@ namespace TreeLightsWeb.Settings
     public sealed class TreeSettings
     {
         /// <summary>
+        /// Which version of the settings these are, so ones saved by an older version of the app can be brought up to date
+        /// when they're read (ones saved before there was a version are version 0).
+        /// </summary>
+        public int Version { get; set; }
+
+        /// <summary>
         /// Which side of the tree faces the room, in degrees round the trunk: 0 is the side that faced the camera in the
         /// first captured image, and it goes anticlockwise seen from above. Text and pictures are shown on this side.
         /// </summary>
