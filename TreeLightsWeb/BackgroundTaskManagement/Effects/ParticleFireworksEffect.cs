@@ -16,6 +16,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private static readonly Rgb RocketColour = new(1, 0.85f, 0.6f);
         private static readonly Rgb Gold = new(1, 0.78f, 0.35f);
         private static readonly Rgb WillowGold = new(1, 0.86f, 0.55f);
+        // A crackling star ends with a pop: one quick, small flash of white-gold where it is, and then it's gone
+        private const float PopSeconds = 0.09f;
+        private static readonly Rgb PopColour = new(1, 0.9f, 0.7f);
 
         private enum BurstKind
         {
@@ -53,14 +56,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             public float Gravity = SparkGravity;
             public Rgb Colour;
             public bool Glitter;
-            public bool Crackle;
             public bool LongTrail;
+            public float PopAt = float.PositiveInfinity; // when a crackling star pops (its age)
         }
 
         private readonly List<Rocket> _rockets = [];
         private readonly List<SubShell> _subShells = [];
         private readonly List<Spark> _sparks = [];
-        private readonly List<(float Start, Rgb Colour, float Strength)> _flashes = [];
+        private readonly List<(float X, float Y, float Z, float Start)> _pops = [];
         private readonly Queue<BurstKind> _burstOrder = new();
         private readonly Random _random = new();
         private BurstKind _lastBurstKind;
@@ -68,7 +71,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         public void Render(float t, float dt, ColourBuffer frame)
         {
-            var finished = _rockets.Count == 0 && _subShells.Count == 0 && _sparks.Count == 0 && _flashes.Count == 0;
+            var finished = _rockets.Count == 0 && _subShells.Count == 0 && _sparks.Count == 0 && _pops.Count == 0;
             if (finished)
             {
                 if (float.IsPositiveInfinity(_nextLaunch))
@@ -107,7 +110,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 rocket.Trail.RemoveAll(p => t - p.T > trailLife);
                 if (rocket.Vz <= 0)
                 {
-                    Burst(rocket, t);
+                    Burst(rocket);
                     _rockets.RemoveAt(r);
                 }
             }
@@ -125,7 +128,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 if (sub.Age >= sub.Fuse)
                 {
                     AddSphere(sub.X, sub.Y, sub.Z, 16, 0.55f, 0.85f, 1.0f, 1.35f, _ => sub.Colour);
-                    _flashes.Add((t, sub.Colour, 0.05f));
                     _subShells.RemoveAt(b);
                 }
             }
@@ -141,18 +143,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 spark.Y += spark.Vy * dt;
                 spark.Z += spark.Vz * dt;
                 spark.Age += dt;
-                if (spark.Age >= spark.Life) _sparks.RemoveAt(s);
+                if (spark.Age >= spark.PopAt)
+                {
+                    // A crackling star burns out with a pop
+                    _pops.Add((spark.X, spark.Y, spark.Z, t));
+                    _sparks.RemoveAt(s);
+                }
+                else if (spark.Age >= spark.Life)
+                {
+                    _sparks.RemoveAt(s);
+                }
             }
-            _flashes.RemoveAll(f => t - f.Start > 0.5f);
+            _pops.RemoveAll(p => t - p.Start >= PopSeconds); // (each is shown at least once, however long the frames)
 
+            // (A burst doesn't light the whole tree faintly: the LEDs can't show light that dim, and with the dimmest level set
+            // it would show as every LED blinking on and off)
             frame.Clear();
-
-            // Each burst briefly lights the whole tree a little, like a flash lighting up the sky
-            foreach (var (start, colour, strength) in _flashes)
-            {
-                var a = strength * MathF.Exp(-(t - start) * 10);
-                for (var i = 0; i < tree.Count; i++) frame.Add(i, colour, a);
-            }
 
             foreach (var rocket in _rockets)
             {
@@ -184,11 +190,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                            : spark.Colour;
                 var brightness = MathF.Pow(1 - age, 1.2f);
                 if (spark.Glitter) brightness *= 0.3f + 0.7f * _random.NextSingle();
-                if (spark.Crackle && age > 0.58f && _random.NextSingle() < 0.22f)
-                {
-                    colour = Rgb.White;
-                    brightness = 1.25f;
-                }
                 Glow(frame, spark.X, spark.Y, spark.Z, colour, brightness, 0.01f);
                 // A streak behind it, along the way it's moving
                 var steps = spark.LongTrail ? 4 : 2;
@@ -197,6 +198,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     var back = k * 0.05f;
                     Glow(frame, spark.X - spark.Vx * back, spark.Y - spark.Vy * back, spark.Z - spark.Vz * back, colour, brightness * (0.55f / k), 0.008f);
                 }
+            }
+
+            // Crackling stars' pops: each pops once, fading quickly, and lights just the LEDs where it is (stars flashing white
+            // on and off at random instead look like lots of LEDs flickering)
+            foreach (var (x, y, z, start) in _pops)
+            {
+                var fade = 1 - (t - start) / PopSeconds;
+                Glow(frame, x, y, z, PopColour, fade * fade, 0.004f);
             }
         }
 
@@ -253,14 +262,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             };
         }
 
-        private void Burst(Rocket rocket, float t)
+        private void Burst(Rocket rocket)
         {
             var colours = palette.Palette;
             var colourIndex = _random.Next(colours.Count);
             var main = colours[colourIndex];
             var second = colours.Count > 1 ? colours[colourIndex + 1] : Rgb.Lerp(main, Rgb.White, 0.7f);
             var count = 60 + _random.Next(25);
-            var flashColour = main;
 
             switch (rocket.Kind)
             {
@@ -275,7 +283,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
                 case BurstKind.GoldGlitter:
                     AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.85f, 1.25f, 1.6f, 2.2f, _ => Gold, glitter: true);
-                    flashColour = Gold;
                     break;
 
                 case BurstKind.Ring:
@@ -296,7 +303,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 case BurstKind.Willow:
                     AddSphere(rocket.X, rocket.Y, rocket.Z, 60, 0.5f, 0.85f, 2.0f, 2.5f, _ => WillowGold,
                               longTrail: true, drag: 1.15f, gravity: 1.05f);
-                    flashColour = WillowGold;
                     break;
 
                 case BurstKind.Rainbow:
@@ -356,8 +362,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     AddSphere(rocket.X, rocket.Y, rocket.Z, count, 0.9f, 1.25f, 1.5f, 2.0f, _ => main, crackle: true);
                     break;
             }
-
-            _flashes.Add((t, flashColour, 0.12f));
         }
 
         private void AddSphere(float x, float y, float z, int count, float minSpeed, float maxSpeed, float minLife, float maxLife,
@@ -368,14 +372,16 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             {
                 var (dx, dy, dz) = RandomDirection();
                 var speed = minSpeed + _random.NextSingle() * (maxSpeed - minSpeed);
+                var life = minLife + _random.NextSingle() * (maxLife - minLife);
                 _sparks.Add(new Spark
                 {
                     X = x, Y = y, Z = z,
                     Vx = dx * speed, Vy = dy * speed, Vz = dz * speed,
-                    Life = minLife + _random.NextSingle() * (maxLife - minLife),
+                    Life = life,
                     Colour = colourFor(n),
                     Glitter = glitter,
-                    Crackle = crackle,
+                    // Crackling stars pop at different times through the second half of their life, so the burst crackles
+                    PopAt = crackle ? life * (0.5f + 0.4f * _random.NextSingle()) : float.PositiveInfinity,
                     LongTrail = longTrail,
                     Drag = drag,
                     Gravity = gravity,

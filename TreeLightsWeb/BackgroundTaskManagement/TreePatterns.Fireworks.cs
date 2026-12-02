@@ -73,13 +73,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 // smaller steps, with no black frame between them, so it spreads out smoothly rather than flickering)
                 const int explosionSteps = 20;
                 var explosionRadius = 1f / explosionSteps;
-                var brightness = shellColour == Colours.White ? 0.5f : 1f;
                 for (var step = 0; step < explosionSteps; step++)
                 {
                     if (cancellationToken.IsCancellationRequested) break;
 
                     var currentRadius = explosionRadius * (step + 1);
-                    var fade = brightness * (1 - 0.6f * step / explosionSteps);
+                    var fade = 1 - 0.6f * step / explosionSteps;
                     client.SetLedsColours(c =>
                     {
                         var distance = Vector3.Distance(c, fireworkPosition);
