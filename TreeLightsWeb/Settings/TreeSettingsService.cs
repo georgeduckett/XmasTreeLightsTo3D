@@ -14,7 +14,7 @@ namespace TreeLightsWeb.Settings
         public const double MinSpeed = 0.25, MaxSpeed = 4.0;
 
         /// <summary>The version of the settings this version of the app saves (see <see cref="TreeSettings.Version"/>).</summary>
-        public const int SettingsVersion = 1;
+        public const int SettingsVersion = 2;
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -137,6 +137,22 @@ namespace TreeLightsWeb.Settings
                 // out of the Showcase, and its speed, are now Fireworks' (the classic Fireworks' go). Colours chosen for the
                 // classic Fireworks stay: the new one has a rocket and bursts too.
                 Rename(settings, "ParticleFireworks", "Fireworks");
+            }
+            if (settings.Version < 2)
+            {
+                // Snake became three snakes: the colour chosen for its body is now the first snake's (their heads are paler
+                // versions of their colours, so there's no colour for the head any more)
+                foreach (var (animation, snake) in settings.AnimationColours ?? [])
+                {
+                    if (!string.Equals(animation?.Trim(), "Snake", StringComparison.OrdinalIgnoreCase) || snake?.Colours == null) continue;
+                    var body = snake.Colours.FirstOrDefault(c => string.Equals(c.Key?.Trim(), "Body", StringComparison.OrdinalIgnoreCase)).Value;
+                    foreach (var role in snake.Colours.Keys.Where(r => r?.Trim() is { } name &&
+                                 (name.Equals("Body", StringComparison.OrdinalIgnoreCase) || name.Equals("Head", StringComparison.OrdinalIgnoreCase))).ToList())
+                    {
+                        snake.Colours.Remove(role);
+                    }
+                    if (body != null) snake.Colours["First snake"] = body;
+                }
             }
             settings.Version = SettingsVersion;
         }

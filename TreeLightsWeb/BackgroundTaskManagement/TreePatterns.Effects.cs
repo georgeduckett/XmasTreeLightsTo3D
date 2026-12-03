@@ -40,7 +40,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(RotateAroundAxis) => ClassicEffect(tree, RotateAroundAxis),
             nameof(RotateDynamic) => ClassicEffect(tree, RotateDynamic),
             nameof(Balls) => ClassicEffect(tree, Balls),
-            nameof(Snake) => ClassicEffect(tree, (canvas, ct) => Snake(canvas, ct, singleRound: true), waitForCompletion: true),
+            nameof(Snake) => new SnakeEffect(tree, _settings.ColoursFor(SnakeColours), singleRound: true),
             nameof(Contagion) => ClassicEffect(tree, Contagion),
             _ => throw new ArgumentException($"There's no effect called {name}", nameof(name)),
         };
@@ -63,6 +63,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         public ValueTask Fireworks(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(Fireworks));
         public ValueTask LavaLamp(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(LavaLamp));
         public ValueTask Pictures(WledTreeClient client, CancellationToken cancellationToken) => RunEffect(client, cancellationToken, nameof(Pictures));
+
+        /// <summary>The game of Snake, a round after another (in the Showcase, its turn is one round).</summary>
+        public ValueTask Snake(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken, tree => new SnakeEffect(tree, _settings.ColoursFor(SnakeColours), singleRound: false), nameof(Snake));
 
         /// <summary>A message (or, if there isn't one, the palette's) scrolling across the front of the tree.</summary>
         public ValueTask ScrollingText(WledTreeClient client, CancellationToken cancellationToken, string? text) =>
