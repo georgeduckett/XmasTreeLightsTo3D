@@ -117,7 +117,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             void SetAllLeds(RGBValue colour);
             void SetLedsColours(WledClient.LedUpdate[] updates);
             void SetLedsColours(Func<Vector3, RGBValue> func);
-            Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct);
             Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0);
         }
 
@@ -130,8 +129,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             public void SetAllLeds(RGBValue colour) => client.SetAllLeds(colour);
             public void SetLedsColours(WledClient.LedUpdate[] updates) => client.SetLedsColours(updates);
             public void SetLedsColours(Func<Vector3, RGBValue> func) => client.SetLedsColours(func);
-            public Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct) =>
-                client.FadeLight(ledIndex, durationMs, to, ct);
             public Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0) =>
                 patterns.ApplyUpdate(client, ct, delayBeforeMS, delayAfterMS);
         }
@@ -160,23 +157,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             public void SetLedsColours(Func<Vector3, RGBValue> func)
             {
                 for (var i = 0; i < coordinates.Count; i++) _staging[i] = func(coordinates[i]);
-            }
-
-            public async Task FadeLight(int ledIndex, int durationMs, RGBValue to, CancellationToken ct)
-            {
-                var from = _staging[ledIndex];
-                var startTime = Environment.TickCount64;
-                var endTime = startTime + durationMs;
-                while (!ct.IsCancellationRequested)
-                {
-                    var now = Environment.TickCount64;
-                    if (now >= endTime) break;
-                    var progress = (now - startTime) / (double)durationMs;
-                    SetLedColour(ledIndex, (RGBValue)(((to - from) * progress) + from));
-                    await ApplyUpdate(ct, delayAfterMS: 20);
-                }
-                SetLedColour(ledIndex, to);
-                await ApplyUpdate(ct);
             }
 
             public async Task ApplyUpdate(CancellationToken ct, int delayBeforeMS = 0, int delayAfterMS = 0)

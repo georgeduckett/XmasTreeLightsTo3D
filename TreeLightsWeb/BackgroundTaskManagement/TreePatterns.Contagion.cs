@@ -1,6 +1,5 @@
-using Newtonsoft.Json.Linq;
+using System.Diagnostics;
 using System.Numerics;
-using TreeLightsWeb.Extensions;
 using WLEDInterface;
 
 namespace TreeLightsWeb.BackgroundTaskManagement
@@ -16,54 +15,144 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             client.SetAllLeds(Colours.Black);
             await client.ApplyUpdate(cancellationToken);
 
-            // Compute the distance between all LEDs
-            var distances = new Dictionary<int, Dictionary<int, float>>();
-            for (var i = client.LedIndexStart; i < client.LedIndexEnd; i++)
+            var start = client.LedIndexStart;
+            var count = client.LedIndexEnd - start;
+            if (count <= 0) return;
+
+            // Precompute squared distances between all LEDs in a flat array for fast O(U) updates
+            var coords = client.LedCoordinates;
+            var distSq = new float[count * count];
+            for (var i = 0; i < count; i++)
             {
-                distances[i] = new Dictionary<int, float>();
-                for (var j = client.LedIndexStart; j < client.LedIndexEnd; j++)
+                var ci = coords[start + i];
+                var row = i * count;
+                for (var j = i + 1; j < count; j++)
                 {
-                    // We do it both ways round to sacrifice memory for speed
-                    distances[i][j] = Vector3.Distance(client.LedCoordinates[i], client.LedCoordinates[j]);
+                    var d2 = Vector3.DistanceSquared(ci, coords[start + j]);
+                    distSq[row + j] = d2;
+                    distSq[j * count + i] = d2;
                 }
             }
 
-            // Each spread is the next of the palette's colours (red then green, and so on, at Christmas)
-            var round = 0;
-            var litIndexes = new HashSet<int>();
-            var unlitIndexes = new HashSet<int>(Enumerable.Range(client.LedIndexStart, client.LedIndexEnd - client.LedIndexStart));
+            const float stepSeconds = 0.04f; // interval between infecting consecutive LEDs
+            const float fadeSeconds = 0.35f; // smooth fade duration per LED
+
+            var current = new RGBValue[count];
+            var from = new RGBValue[count];
+            var target = new RGBValue[count];
+            var progress = new float[count];
+            var isFading = new bool[count];
+            var activeFades = new List<int>();
+            var minDistSq = new float[count];
+            var unlit = new List<int>(count);
             var rand = new Random();
+            var round = 0;
+
+            void ResetRound()
+            {
+                unlit.Clear();
+                for (var i = 0; i < count; i++)
+                {
+                    unlit.Add(i);
+                    minDistSq[i] = float.MaxValue;
+                }
+            }
+
+            void Infect(int unlitPos, RGBValue colour)
+            {
+                var idx = unlit[unlitPos];
+                unlit[unlitPos] = unlit[^1];
+                unlit.RemoveAt(unlit.Count - 1);
+
+                var row = idx * count;
+                for (var u = 0; u < unlit.Count; u++)
+                {
+                    var other = unlit[u];
+                    var d = distSq[row + other];
+                    if (d < minDistSq[other]) minDistSq[other] = d;
+                }
+
+                from[idx] = current[idx];
+                target[idx] = colour;
+                progress[idx] = 0f;
+                if (!isFading[idx])
+                {
+                    isFading[idx] = true;
+                    activeFades.Add(idx);
+                }
+            }
+
+            ResetRound();
+            var spreadTimer = stepSeconds; // infect the first LED straight away
+            var clock = Stopwatch.StartNew();
+            var previous = 0.0;
+
             while (!cancellationToken.IsCancellationRequested)
             {
-                // First choose a random LED to start the contagion
-                var nextLedIndex = new Random().Next(client.LedIndexStart, client.LedIndexEnd);
+                var now = clock.Elapsed.TotalSeconds;
+                var dt = (float)Math.Clamp(now - previous, 0, 0.1) * _settings.SpeedFor(nameof(Contagion));
+                previous = now;
 
+                // Each spread is the next of the palette's colours (red then green, and so on, at Christmas)
                 var colour = _settings.Palette[round].ToRGBValue();
-                var speed = _settings.SpeedFor(nameof(Contagion));
-                await client.FadeLight(nextLedIndex, ScaleDelay(100, speed), colour, cancellationToken);
-                await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(50, speed));
-
-                litIndexes.Add(nextLedIndex);
-                unlitIndexes.Remove(nextLedIndex);
-
-                while (!cancellationToken.IsCancellationRequested && unlitIndexes.Count != 0)
+                spreadTimer += dt;
+                while (unlit.Count > 0 && spreadTimer >= stepSeconds)
                 {
-                    if (cancellationToken.IsCancellationRequested) { break; }
-
-                    // Find the closest unlit LED to the current lit LEDs (randomly choose from the top 5)
-                    var closestUnlitLedIndex = unlitIndexes.OrderBy(unlitIndex => litIndexes.Min(litIndex => distances[litIndex][unlitIndex])).Take(5).RandomElement(rand);
-
-                    speed = _settings.SpeedFor(nameof(Contagion));
-                    await client.FadeLight(closestUnlitLedIndex, ScaleDelay(100, speed), colour, cancellationToken);
-                    litIndexes.Add(closestUnlitLedIndex);
-                    unlitIndexes.Remove(closestUnlitLedIndex);
-
-                    await client.ApplyUpdate(cancellationToken, delayAfterMS: ScaleDelay(50, speed));
+                    spreadTimer -= stepSeconds;
+                    var pos = unlit.Count == count ? rand.Next(unlit.Count) : PickClosestUnlit(unlit, minDistSq, rand);
+                    Infect(pos, colour);
                 }
-                round++;
-                // Swap the hashsets around
-                (unlitIndexes, litIndexes) = (litIndexes, unlitIndexes);
+
+                for (var k = activeFades.Count - 1; k >= 0; k--)
+                {
+                    var idx = activeFades[k];
+                    progress[idx] = MathF.Min(1f, progress[idx] + dt / fadeSeconds);
+                    var p = progress[idx];
+                    var s = p * p * (3f - 2f * p);
+                    var c = (RGBValue)(((target[idx] - from[idx]) * s) + from[idx]);
+                    current[idx] = c;
+                    client.SetLedColour(start + idx, c);
+                    if (p >= 1f)
+                    {
+                        isFading[idx] = false;
+                        activeFades.RemoveAt(k);
+                    }
+                }
+
+                if (unlit.Count == 0 && activeFades.Count == 0)
+                {
+                    round++;
+                    ResetRound();
+                    spreadTimer = stepSeconds;
+                }
+
+                await client.ApplyUpdate(cancellationToken, delayAfterMS: 20);
             }
+        }
+
+        private static int PickClosestUnlit(List<int> unlit, float[] minDistSq, Random rand)
+        {
+            // Choose randomly among the 5 closest unlit LEDs for an organic spread
+            Span<int> bestPos = stackalloc int[5];
+            Span<float> bestDist = stackalloc float[5];
+            var bestCount = 0;
+            for (var u = 0; u < unlit.Count; u++)
+            {
+                var d = minDistSq[unlit[u]];
+                if (bestCount < 5 || d < bestDist[bestCount - 1])
+                {
+                    var insertAt = bestCount < 5 ? bestCount++ : 4;
+                    while (insertAt > 0 && d < bestDist[insertAt - 1])
+                    {
+                        bestDist[insertAt] = bestDist[insertAt - 1];
+                        bestPos[insertAt] = bestPos[insertAt - 1];
+                        insertAt--;
+                    }
+                    bestDist[insertAt] = d;
+                    bestPos[insertAt] = u;
+                }
+            }
+            return bestPos[rand.Next(bestCount)];
         }
     }
 }
