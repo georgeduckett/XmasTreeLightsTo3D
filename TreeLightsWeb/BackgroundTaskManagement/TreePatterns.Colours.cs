@@ -10,16 +10,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
     public partial class TreePatterns
     {
         /// <summary>
-        /// Snake <paramref name="snake"/>'s usual colour (0 for the first): the palette's colours after its first (which is
-        /// the apple's), with paler versions of them for a palette that hasn't enough (a darker version of a one colour
-        /// palette's colour for the first).
+        /// The snake's usual colour: the palette's second colour (or a darker version of its colour for a one-colour palette).
         /// </summary>
-        private static Rgb SnakeColour(PaletteSampler palette, int snake)
-        {
-            var colour = palette.Count > 1 ? palette[1 + snake % (palette.Count - 1)] : palette[0] * 0.5f;
-            var round = palette.Count > 1 ? snake / (palette.Count - 1) : snake;
-            return Rgb.Lerp(colour, Rgb.White, MathF.Min(0.8f, 0.4f * round));
-        }
+        private static Rgb SnakeBody(PaletteSampler palette) => palette.Count > 1 ? palette[1] : palette[0] * 0.5f;
 
         private static ColourRole[] Halves() => [FromPalette("One half", p => p[0]), FromPalette("Other half", p => p[1])];
 
@@ -28,8 +21,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private static readonly ColourScheme BallsColours = new(nameof(Balls), "Balls",
             [FromPalette("First ball", p => p[0]), FromPalette("Second ball", p => p[1]), FromPalette("Third ball", p => p[2])]);
         private static readonly ColourScheme SnakeColours = new(nameof(Snake), "Snake",
-            [FromPalette("First snake", p => SnakeColour(p, 0)), FromPalette("Second snake", p => SnakeColour(p, 1)),
-             FromPalette("Third snake", p => SnakeColour(p, 2)), FromPalette("Apple", p => p[0])]);
+            [FromPalette("Snake", SnakeBody), FromPalette("Apple", p => p[0])]);
         private static readonly ColourScheme LighthouseColours = new(nameof(Lighthouse), "Lighthouse", [ThroughPalette("Beam")]);
         private static readonly ColourScheme FireColours = new(nameof(Fire), "Fire",
             [Fixed("Heart of the fire", "#FFFF66"), Fixed("Flames", "#FFE500"), Fixed("Flame tips", "#F51200")]);

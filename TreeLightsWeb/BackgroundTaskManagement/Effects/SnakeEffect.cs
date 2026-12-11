@@ -431,32 +431,27 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     }
 
     /// <summary>
-    /// The game of Snake in 3D, with three snakes playing themselves (see <see cref="SnakeGame"/>), drawn every frame so they
-    /// glide from LED to LED: over each move a snake's head fades into the next LED as it leaves the last, its body fades
-    /// from the head towards the tail, the last few LEDs of its tail fade away (and the one it leaves fades out), and when
-    /// it eats, the apple's colour runs down its body. A snake that's out fades away from the head, and a couple of seconds
-    /// later starts again; in the Showcase they don't, and its turn ends when the last one's out. Its colours are Snake's
-    /// "First snake", "Second snake", "Third snake" and "Apple" (usually the palette's colours after its first, and its
-    /// first), with each head a paler version of its snake's colour; they're looked up each frame, so a change shows
+    /// The game of Snake in 3D, with one snake playing itself (see <see cref="SnakeGame"/>), drawn every frame so it
+    /// glides from LED to LED: over each move its head fades into the next LED as it leaves the last, its body fades
+    /// from the head towards the tail, and the last few LEDs of its tail fade away (and the one it leaves fades out).
+    /// When it's out it fades away from the head, and a couple of seconds later starts again; in the Showcase it doesn't,
+    /// and its turn ends when it's out. Its colours are Snake's "Snake" and "Apple" (usually the palette's second and
+    /// first colours), with its head a paler version of its colour; they're looked up each frame, so a change shows
     /// straight away.
     /// </summary>
     public sealed class SnakeEffect(TreeGeometry tree, AnimationColours colours, bool singleRound) : ICompletableEffect
     {
-        private static readonly string[] SnakeColours = ["First snake", "Second snake", "Third snake"];
-        private const float MoveSeconds = 0.15f;          // each move (at speed 1)
-        private const float StartPause = 1f;              // dark, before it starts (not in the Showcase)
-        private const float TailLevel = 0.35f;            // how bright a body is at the tail, compared with by the head
-        private const float ShortestFade = 12;            // a shorter snake fades as if it were this long (so it isn't dim at once)
-        private const float TailFadeLeds = 4;             // the tail fades away over this many LEDs
-        private const float PulseLedsPerSecond = 4 / MoveSeconds; // how fast an apple a snake's eaten runs down its body (4 LEDs a move)
-        private const float PulseWidth = 1.2f;            // LEDs
+        private const float MoveSeconds = 0.15f; // each move (at speed 1)
+        private const float StartPause = 1f;     // dark, before it starts (not in the Showcase)
+        private const float TailLevel = 0.35f;   // how bright the body is at the tail, compared with by the head
+        private const float ShortestFade = 12;   // a shorter snake fades as if it were this long (so it isn't dim at once)
+        private const float TailFadeLeds = 4;    // the tail fades away over this many LEDs
 
         private readonly SnakeMoves _moves = SnakeMoves.For(tree);
         private readonly Random _random = new();
-        private readonly List<float>[] _pulses = SnakeColours.Select(_ => new List<float>()).ToArray(); // when each apple a snake's eaten left its head
         private SnakeGame? _game;
         private float _moveStart;
-        private bool _starting;                           // it's just started: the snakes and apples fade in before the first move
+        private bool _starting;                  // it's just started: the snake and apple fade in before the first move
         private bool _finished;
 
         public bool IsFinished => _finished;
@@ -467,7 +462,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             if (_game == null)
             {
                 if (t < (singleRound ? 0 : StartPause)) return;
-                _game = new SnakeGame(tree, _moves, _random, SnakeColours.Length, comeBack: !singleRound);
+                _game = new SnakeGame(tree, _moves, _random, snakes: 1, comeBack: !singleRound);
                 _moveStart = t;
                 _starting = true;
             }
@@ -481,15 +476,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var game = _game!;
             while (t >= _moveStart + MoveSeconds)
             {
-                var due = _moveStart + MoveSeconds;
+                _moveStart += MoveSeconds;
                 game.Step();
-                _moveStart = due;
                 _starting = false;
-                for (var s = 0; s < game.Snakes.Count; s++)
-                {
-                    if (game.Snakes[s].Ate) _pulses[s].Add(due + MoveSeconds); // (when its head reaches the apple)
-                }
-                // In the Showcase, its turn ends when the last snake's out (it's erased as the next effect comes in)
+                // In the Showcase, its turn ends when the snake's out (it's erased as the next effect comes in)
                 if (singleRound && game.AllOut) _finished = true;
             }
         }
@@ -499,24 +489,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var game = _game!;
             // How far through the move it is
             var p = Clamp01((t - _moveStart) / MoveSeconds);
-            var apple = colours["Apple"];
-            for (var s = 0; s < game.Snakes.Count; s++)
-            {
-                var body = colours[SnakeColours[s]];
-                DrawSnake(game.Snakes[s], new BodyShape(Rgb.Lerp(body, Rgb.White, 0.6f), body, apple, _pulses[s]), p, t, frame);
-            }
+            var body = colours["Snake"];
+            var shape = new BodyShape(Rgb.Lerp(body, Rgb.White, 0.6f), body);
+            foreach (var snake in game.Snakes) DrawSnake(snake, shape, p, frame);
 
-            // The apples: new ones fade in over the move, and ones that have gone (eaten, or moved) fade out
+            // The apple: a new one fades in over the move, and one that's gone (eaten, or moved) fades out
+            var apple = colours["Apple"];
             foreach (var gone in game.GoneApples) frame.Add(gone, apple, 1 - p);
             foreach (var led in game.Apples) frame.Add(led, apple, _starting || game.NewApples.Contains(led) ? p : 1);
         }
 
-        private sealed record BodyShape(Rgb Head, Rgb Body, Rgb Apple, List<float> Pulses)
+        private sealed record BodyShape(Rgb Head, Rgb Body)
         {
             public float End, FadeLength, TailFade;
         }
 
-        private void DrawSnake(SnakeGame.Snake snake, BodyShape shape, float p, float t, ColourBuffer frame)
+        private static void DrawSnake(SnakeGame.Snake snake, BodyShape shape, float p, ColourBuffer frame)
         {
             var leds = snake.Body;
             // Its head glides from the LED it's leaving (1 LED behind it) to the next (0) over the move (or fades in, if it's
@@ -527,40 +515,24 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             shape.End = leds.Count + snake.Erased - (grows ? 1 - glide : 0);
             shape.FadeLength = MathF.Max(shape.End - 1, ShortestFade);
             shape.TailFade = Math.Clamp(shape.End / 2, 1, TailFadeLeds);
-            shape.Pulses.RemoveAll(start => PulseAt(start, t) > shape.End + 3 * PulseWidth);
 
             for (var i = 0; i < leds.Count; i++)
             {
-                frame.Set(leds[i], ColourAt(i - 1 + glide + snake.Erased, shape, t));
+                frame.Set(leds[i], ColourAt(i - 1 + glide + snake.Erased, shape));
             }
-            if (snake.TailLeft >= 0) frame.Set(snake.TailLeft, ColourAt(leds.Count - 1 + glide, shape, t));
-            if (snake.ErasedLed >= 0) frame.Set(snake.ErasedLed, ColourAt(snake.Erased - 1, shape, t) * (1 - p));
+            if (snake.TailLeft >= 0) frame.Set(snake.TailLeft, ColourAt(leds.Count - 1 + glide, shape));
+            if (snake.ErasedLed >= 0) frame.Set(snake.ErasedLed, ColourAt(snake.Erased - 1, shape) * (1 - p));
         }
 
         /// <summary>A snake's colour <paramref name="u"/> LEDs behind its head (from -1 to 0, where its head's arriving).</summary>
-        private static Rgb ColourAt(float u, BodyShape shape, float t)
+        private static Rgb ColourAt(float u, BodyShape shape)
         {
             if (u < 0) return shape.Head * Clamp01(1 + u);
             // Fading from the head to the tail, and away over the last few LEDs
             var tailEnd = Clamp01((shape.End - u) / shape.TailFade);
             var level = (1 - (1 - TailLevel) * Clamp01((u - 1) / shape.FadeLength)) * tailEnd;
             var colour = shape.Body * level;
-            if (u < 1) colour = Rgb.Lerp(shape.Head, colour, u);
-            // Apples it's eaten, running down its body (and fading away with the end of the tail)
-            var pulse = 0f;
-            foreach (var start in shape.Pulses)
-            {
-                var x = (u - PulseAt(start, t)) / PulseWidth;
-                pulse = MathF.Max(pulse, MathF.Exp(-x * x));
-            }
-            pulse *= tailEnd;
-            return pulse > 0.001f ? Rgb.Lerp(colour, shape.Apple, pulse) : colour;
+            return u < 1 ? Rgb.Lerp(shape.Head, colour, u) : colour;
         }
-
-        /// <summary>
-        /// How many LEDs behind the head the middle of an apple a snake's eaten is (it comes in from just in front of the
-        /// head, so it doesn't appear all at once).
-        /// </summary>
-        private static float PulseAt(float start, float t) => (t - start) * PulseLedsPerSecond - 2 * PulseWidth;
     }
 }

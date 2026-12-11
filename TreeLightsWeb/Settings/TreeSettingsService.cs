@@ -14,7 +14,7 @@ namespace TreeLightsWeb.Settings
         public const double MinSpeed = 0.25, MaxSpeed = 4.0;
 
         /// <summary>The version of the settings this version of the app saves (see <see cref="TreeSettings.Version"/>).</summary>
-        public const int SettingsVersion = 2;
+        public const int SettingsVersion = 3;
 
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -152,6 +152,23 @@ namespace TreeLightsWeb.Settings
                         snake.Colours.Remove(role);
                     }
                     if (body != null) snake.Colours["First snake"] = body;
+                }
+            }
+            if (settings.Version < 3)
+            {
+                // Snake is back to one snake: its colour is what "First snake" was
+                foreach (var (animation, snake) in settings.AnimationColours ?? [])
+                {
+                    if (!string.Equals(animation?.Trim(), "Snake", StringComparison.OrdinalIgnoreCase) || snake?.Colours == null) continue;
+                    var first = snake.Colours.FirstOrDefault(c => string.Equals(c.Key?.Trim(), "First snake", StringComparison.OrdinalIgnoreCase)).Value;
+                    foreach (var role in snake.Colours.Keys.Where(r => r?.Trim() is { } name &&
+                                 (name.Equals("First snake", StringComparison.OrdinalIgnoreCase) ||
+                                  name.Equals("Second snake", StringComparison.OrdinalIgnoreCase) ||
+                                  name.Equals("Third snake", StringComparison.OrdinalIgnoreCase))).ToList())
+                    {
+                        snake.Colours.Remove(role);
+                    }
+                    if (first != null) snake.Colours["Snake"] = first;
                 }
             }
             settings.Version = SettingsVersion;
