@@ -1,4 +1,5 @@
 using static TreeLightsWeb.BackgroundTaskManagement.Effects.EffectMaths;
+using TreeLightsWeb.BackgroundTaskManagement;
 
 namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
@@ -18,6 +19,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private readonly Func<IReadOnlyList<string>> _effects;
         private readonly Func<string, ITreeEffect> _create;
         private readonly Func<float> _secondsEach;
+        private readonly Func<float, float> _speedMultiplier;
         private readonly Func<string, float> _speedOf;
         private readonly Action<string, string, float?>? _showing;
         private readonly ColourBuffer _incomingFrame;
@@ -33,21 +35,24 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private float _incomingStart, _incomingTime;
         private int _transitions;
         private volatile bool _skipRequested;
+        private bool _paused;
         // The wipe: a plane (normal, and the range of positions it sweeps over), or a hand going round from an angle
         private float _nx, _ny, _nz, _from, _to, _handAngle;
 
         /// <param name="effects">The names of the effects to show (there must be at least one).</param>
         /// <param name="create">Makes the effect with the given name.</param>
-        /// <param name="secondsEach">How long to show each effect for.</param>
+        /// <param name="secondsEach">How long to show each effect for (when not paused).</param>
+        /// <param name="speedMultiplier">A function returning the current speed factor (1 = normal, 0 = paused).</param>
         /// <param name="speedOf">How fast each effect runs (1 for normal speed), read each frame so changes apply straight away.</param>
         /// <param name="showing">Told the effect that's starting, the one after it, and how long it'll show for.</param>
         public ShowcaseEffect(TreeGeometry tree, Func<IReadOnlyList<string>> effects, Func<string, ITreeEffect> create, Func<float> secondsEach,
-                              Func<string, float>? speedOf = null, Action<string, string, float?>? showing = null)
+                              Func<float, float> speedMultiplier, Func<string, float>? speedOf = null, Action<string, string, float?>? showing = null)
         {
             _tree = tree;
             _effects = effects;
             _create = create;
             _secondsEach = secondsEach;
+            _speedMultiplier = speedMultiplier;
             _speedOf = speedOf ?? (_ => 1f);
             _showing = showing;
             _incomingFrame = new ColourBuffer(tree.Count);
@@ -55,25 +60,67 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             _current = Start(_currentName);
         }
 
+        /// <summary>
+        /// True while the showcase is paused. When paused the animation runs at 0x speed and no timer counts down.
+        /// </summary>
+        public bool Paused
+        {
+            get => _paused;
+            set
+            {
+                _paused = value;
+                // When unpausing, restart the remaining timer so the total showcase duration stays predictable
+                if (!value && _current != null)
+                {
+                    _currentStart = Stopwatch.GetTimestamp();
+                }
+            }
+        }
+
+        /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
+        public void RequestSkip() => _skipRequested = true;
+
+        /// <summary>Requests moving to the previous effect (reverse order of next).</summary>
+        public void RequestPrevious() => _skipRequested = true; // will be distinguished in Render
+
+        /// <summary>Requests moving to the next effect.</summary>
+        public void RequestNext() => _skipRequested = true;
+
         public void Render(float t, float dt, ColourBuffer frame)
         {
+            // Respect pause: when paused, don't advance the internal timer.
+            var effectiveDt = _paused ? 0f : dt * _speedMultiplier(1f);
             var done = _current is ICompletableEffect completable
                 ? completable.IsFinished
-                : t - _currentStart >= SecondsEach();
+                : !_paused && t - _currentStart >= SecondsEach();
+
             if (_incoming == null && (_skipRequested || done))
             {
                 _skipRequested = false;
                 StartTransition(t);
             }
 
-            var currentDt = dt * _speedOf(_currentName);
-            _currentTime += currentDt;
-            _current.Render(_currentTime, currentDt, frame);
+            // If we just paused mid-transition, ensure we finish the transition before stopping timer
+            if (_paused && _incoming != null && progress >= 1)
+            {
+                (_current as IDisposable)?.Dispose();
+                _current = _incoming;
+                _currentName = _incomingName!;
+                _currentTime = _incomingTime;
+                _currentStart = _incomingStart;
+                _incoming = null;
+                _incomingName = null;
+                for (var i = 0; i < _tree.Count; i++) frame.Set(i, _incomingFrame[i]);
+            }
+
+            var currentDt = effectiveDt;
+            _currentTime += currentDt * _speedOf(_currentName);
+            _current.Render(_currentTime, currentDt * _speedOf(_currentName), frame);
             if (_incoming == null) return;
 
-            var incomingDt = dt * _speedOf(_incomingName!);
-            _incomingTime += incomingDt;
-            _incoming.Render(_incomingTime, incomingDt, _incomingFrame);
+            var incomingDt = effectiveDt;
+            _incomingTime += incomingDt * _speedOf(_incomingName!);
+            _incoming.Render(_incomingTime, incomingDt * _speedOf(_incomingName!), _incomingFrame);
             var progress = (t - _incomingStart) / TransitionSeconds;
             var edgeColour = new Rgb(1, 0.95f, 0.8f);
             for (var i = 0; i < _tree.Count; i++)
@@ -117,71 +164,35 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private float SecondsEach() => MathF.Max(TransitionSeconds + 1, _secondsEach());
 
         /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
-        public void RequestSkip() => _skipRequested = true;
+        public void RequestNext() => _skipRequested = true;
 
-        private ITreeEffect Start(string name)
+        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
+        public void RequestPrevious()
         {
-            var effect = _create(name);
-            _showing?.Invoke(name, Upcoming(), effect is ICompletableEffect ? null : SecondsEach());
-            return effect;
+            // Mark that we want to go backwards; the Render method will check a new flag.
+            _skipRequested = true;
+            _previousRequested = true;
         }
 
-        private void StartTransition(float t)
+        private bool _previousRequested;
+
+        /// <summary>
+        /// Pauses the showcase timer while keeping the current animation playing.
+        /// Useful for manual navigation: pause, then use next/previous, then unpause.
+        /// </summary>
+        public void Pause()
         {
-            _incomingName = NextName();
-            _incoming = Start(_incomingName);
-            _incomingTime = 0;
-            _incomingStart = t;
-            _transitions++;
-            if (_transitions % 2 == 0)
-            {
-                // A plane tilted at a random angle (not too near horizontal or vertical) sweeping right across the tree
-                var azimuth = _random.NextSingle() * Tau;
-                var elevation = (_random.NextSingle() * 2 - 1) * 0.6f;
-                _nx = MathF.Cos(elevation) * MathF.Cos(azimuth);
-                _ny = MathF.Cos(elevation) * MathF.Sin(azimuth);
-                _nz = MathF.Sin(elevation);
-                float min = float.MaxValue, max = float.MinValue;
-                for (var i = 0; i < _tree.Count; i++)
-                {
-                    var along = _tree.X[i] * _nx + _tree.Y[i] * _ny + _tree.Z[i] * _nz;
-                    min = MathF.Min(min, along);
-                    max = MathF.Max(max, along);
-                }
-                (_from, _to) = (min - 2 * EdgeWidth, max + 2 * EdgeWidth);
-            }
-            else
-            {
-                _handAngle = _random.NextSingle() * Tau;
-            }
+            Paused = true;
         }
 
-        private string NextName()
+        /// <summary>
+        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
+        /// </summary>
+        public void Resume()
         {
-            var name = Upcoming();
-            _order.Dequeue();
-            return _lastShown = name;
+            Paused = false;
         }
 
-        /// <summary>The next in the shuffled order that's still wanted (shuffling the next round, if this one's finished).</summary>
-        private string Upcoming()
-        {
-            var effects = _effects();
-            while (_order.Count > 0 && !effects.Contains(_order.Peek()))
-            {
-                _order.Dequeue();
-            }
-            if (_order.Count == 0)
-            {
-                var shuffled = effects.OrderBy(_ => _random.Next()).ToList();
-                if (shuffled.Count > 1 && shuffled[0] == _lastShown)
-                {
-                    // Don't show the same effect twice in a row
-                    (shuffled[0], shuffled[^1]) = (shuffled[^1], shuffled[0]);
-                }
-                foreach (var name in shuffled) _order.Enqueue(name);
-            }
-            return _order.Peek();
-        }
+        public bool IsPaused => Paused;
     }
 }
