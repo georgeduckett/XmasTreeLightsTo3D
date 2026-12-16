@@ -75,6 +75,7 @@ namespace TreeLightsWeb.Controllers
         [HttpGet]
         public IActionResult PauseShowcase()
         {
+            if (!_nowPlaying.State.Name?.Equals(nameof(TreePatterns.Showcase)) ?? true) return Json(_nowPlaying.State);
             _treePatterns.PauseShowcase();
             return Json(_nowPlaying.State);
         }
@@ -83,6 +84,7 @@ namespace TreeLightsWeb.Controllers
         [HttpGet]
         public IActionResult ResumeShowcase()
         {
+            if (!_nowPlaying.State.Name?.Equals(nameof(TreePatterns.Showcase)) ?? true) return Json(_nowPlaying.State);
             _treePatterns.ResumeShowcase();
             return Json(_nowPlaying.State);
         }
@@ -91,7 +93,16 @@ namespace TreeLightsWeb.Controllers
         [HttpGet]
         public IActionResult NextShowcase()
         {
-            _treePatterns.RequestShowcaseNext();
+            var state = _nowPlaying.State;
+            if (state.Name != nameof(TreePatterns.Showcase))
+            {
+                // Not currently showcasing: start the showcase at the next effect, paused.
+                _treePatterns.StartShowcaseAtNextEffect();
+            }
+            else
+            {
+                _treePatterns.RequestShowcaseNext();
+            }
             return Json(_nowPlaying.State);
         }
 
@@ -99,7 +110,16 @@ namespace TreeLightsWeb.Controllers
         [HttpGet]
         public IActionResult PreviousShowcase()
         {
-            _treePatterns.RequestShowcasePrevious();
+            var state = _nowPlaying.State;
+            if (state.Name != nameof(TreePatterns.Showcase))
+            {
+                // Not currently showcasing: start the showcase at the previous effect, paused.
+                _treePatterns.StartShowcaseAtPreviousEffect();
+            }
+            else
+            {
+                _treePatterns.RequestShowcasePrevious();
+            }
             return Json(_nowPlaying.State);
         }
 
