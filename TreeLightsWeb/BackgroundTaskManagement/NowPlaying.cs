@@ -11,7 +11,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
     }
 
     /// <summary>The effect the Showcase is showing, how long it's been showing out of how long it'll show (null if it runs until done), and the next.</summary>
-    public sealed record ShowcaseState(string Name, string Label, double ElapsedSeconds, double? Seconds, string? NextName, string? NextLabel);
+    public sealed record ShowcaseState(string Name, string Label, double ElapsedSeconds, double? Seconds, string? NextName, string? NextLabel, bool Paused);
 
     /// <summary>Sends <see cref="NowPlayingState"/> to the home page ("NowPlaying") when it connects and whenever it changes.</summary>
     public sealed class NowPlayingHub(NowPlaying nowPlaying) : Hub
@@ -35,7 +35,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private int _run;
         private string? _name, _label;
         private long _started;
-        private (string Name, string Label, long Started, double? Seconds, string? NextName, string? NextLabel)? _showcase;
+        private (string Name, string Label, long Started, double? Seconds, string? NextName, string? NextLabel, bool Paused)? _showcase;
 
         public NowPlayingState State
         {
@@ -46,7 +46,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     if (_name == null) return NowPlayingState.Nothing;
                     var now = Stopwatch.GetTimestamp();
                     var showcase = _showcase is { } s
-                        ? new ShowcaseState(s.Name, s.Label, Stopwatch.GetElapsedTime(s.Started, now).TotalSeconds, s.Seconds, s.NextName, s.NextLabel)
+                        ? new ShowcaseState(s.Name, s.Label, Stopwatch.GetElapsedTime(s.Started, now).TotalSeconds, s.Seconds, s.NextName, s.NextLabel, s.Paused)
                         : null;
                     return new NowPlayingState(_name, _label, Stopwatch.GetElapsedTime(_started, now).TotalSeconds, showcase);
                 }
@@ -93,12 +93,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         }
 
         /// <summary>The Showcase is now showing the effect <paramref name="name"/>, for <paramref name="seconds"/> (or null until it finishes).</summary>
-        public void ShowcaseShowing(string name, string label, double? seconds, string? nextName, string? nextLabel)
+        public void ShowcaseShowing(string name, string label, double? seconds, string? nextName, string? nextLabel, bool paused = false)
         {
             lock (_lock)
             {
                 if (_name != nameof(TreePatterns.Showcase)) return;
-                _showcase = (name, label, Stopwatch.GetTimestamp(), seconds, nextName, nextLabel);
+                _showcase = (name, label, Stopwatch.GetTimestamp(), seconds, nextName, nextLabel, paused);
             }
             Send();
         }
