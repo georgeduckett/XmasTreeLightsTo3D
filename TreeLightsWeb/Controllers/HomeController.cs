@@ -94,15 +94,16 @@ namespace TreeLightsWeb.Controllers
         public IActionResult NextShowcase()
         {
             var state = _nowPlaying.State;
-            if (state.Name != nameof(TreePatterns.Showcase))
-            {
-                // Not currently showcasing: start the showcase at the next effect, paused.
-                _treePatterns.StartShowcaseAtNextEffect();
-            }
-            else
+            // If we're already showcasing, advance in the current order.
+            if (state.Name == nameof(TreePatterns.Showcase))
             {
                 _treePatterns.RequestShowcaseNext();
+                return Json(_nowPlaying.State);
             }
+            // Otherwise: treat the currently playing animation as our starting point.
+            // If it's in the showcase list, next means the one after it in the config order.
+            // If nothing is playing or it's not in the list, start at the first effect in config order.
+            _treePatterns.StartShowcaseFromEffect(state.Name, forward: true);
             return Json(_nowPlaying.State);
         }
 
@@ -111,15 +112,16 @@ namespace TreeLightsWeb.Controllers
         public IActionResult PreviousShowcase()
         {
             var state = _nowPlaying.State;
-            if (state.Name != nameof(TreePatterns.Showcase))
-            {
-                // Not currently showcasing: start the showcase at the previous effect, paused.
-                _treePatterns.StartShowcaseAtPreviousEffect();
-            }
-            else
+            // If we're already showcasing, go back through the shown effects.
+            if (state.Name == nameof(TreePatterns.Showcase))
             {
                 _treePatterns.RequestShowcasePrevious();
+                return Json(_nowPlaying.State);
             }
+            // Otherwise: treat the currently playing animation as our starting point.
+            // If it's in the showcase list, previous means the one before it in config order.
+            // If nothing is playing or it's not in the list, start at the first effect in config order.
+            _treePatterns.StartShowcaseFromEffect(state.Name, forward: false);
             return Json(_nowPlaying.State);
         }
 
