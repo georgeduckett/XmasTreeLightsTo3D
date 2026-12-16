@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.FileProvider;
 using System.Diagnostics;
 using System.Numerics;
 using TreeLightsWeb.BackgroundTaskManagement;
@@ -68,6 +68,38 @@ namespace TreeLightsWeb.Controllers
         public IActionResult SkipShowcase()
         {
             _treePatterns.RequestShowcaseSkip();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Pauses the showcase timer while keeping the current animation playing.</summary>
+        [HttpGet]
+        public IActionResult PauseShowcase()
+        {
+            _treePatterns.PauseShowcase();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Resumes the showcase timer, re-introducing the countdown.</summary>
+        [HttpGet]
+        public IActionResult ResumeShowcase()
+        {
+            _treePatterns.ResumeShowcase();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Requests moving to the next effect in the Showcase order.</summary>
+        [HttpGet]
+        public IActionResult NextShowcase()
+        {
+            _treePatterns.RequestShowcaseNext();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
+        [HttpGet]
+        public IActionResult PreviousShowcase()
+        {
+            _treePatterns.RequestShowcasePrevious();
             return Json(_nowPlaying.State);
         }
 
@@ -164,10 +196,6 @@ namespace TreeLightsWeb.Controllers
         public Task<IActionResult> SloshingLiquid() => PlayAndReturn(nameof(SloshingLiquid));
         public Task<IActionResult> Fairies() => PlayAndReturn(nameof(Fairies));
         public Task<IActionResult> Fireworks() => PlayAndReturn(nameof(Fireworks));
-        /// <summary>What Fireworks was called before it replaced the classic Fireworks (kept for anything that still calls it).</summary>
-        public Task<IActionResult> ParticleFireworks() => PlayAndReturn(nameof(Fireworks));
-        public Task<IActionResult> LavaLamp() => PlayAndReturn(nameof(LavaLamp));
-
         /// <summary>Shows the text (or the palette's message) on the front of the tree, as set on the Configuration page.</summary>
         public Task<IActionResult> ScrollingText(string? text) => PlayAndReturn(nameof(ScrollingText), text);
 
