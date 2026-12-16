@@ -22,6 +22,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
         private ShowcaseEffect? _showcaseEffect;
+        private readonly List<string> _showcaseOrder = new();
 
         public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, TreeSettingsService settings, IWebHostEnvironment environment,
                             NowPlaying nowPlaying)
@@ -63,6 +64,33 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         /// <summary>Skips to the next animation in the Showcase, if the Showcase is running.</summary>
         public void RequestShowcaseSkip() => _showcaseEffect?.RequestSkip();
+
+        /// <summary>
+        /// Pauses the showcase timer while keeping the current animation playing.
+        /// Useful for manual navigation: pause, then use next/previous, then unpause.
+        /// </summary>
+        public void PauseShowcase() => _showcaseEffect?.Pause();
+
+        /// <summary>
+        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
+        /// </summary>
+        public void ResumeShowcase() => _showcaseEffect?.Resume();
+
+        /// <summary>Requests moving to the next effect in the Showcase order.</summary>
+        public void RequestShowcaseNext() => _showcaseEffect?.RequestNext();
+
+        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
+        public void RequestShowcasePrevious() => _showcaseEffect?.RequestPrevious();
+
+        /// <summary>
+        /// Get the previous effect name in the recorded order. Returns null if we have no previous.
+        /// </summary>
+        internal string? GetPreviousEffectName()
+        {
+            if (_showcaseOrder.Count < 2) return null;
+            var idx = _showcaseOrder.Count - 2;
+            return _showcaseOrder[idx];
+        }
 
         /// <summary>
         /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
