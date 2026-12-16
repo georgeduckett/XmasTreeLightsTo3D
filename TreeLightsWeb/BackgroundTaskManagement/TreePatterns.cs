@@ -95,8 +95,34 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>Get the current pause state of the showcase.</summary>
         internal bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
 
-        /// <summary>Get the current pause state of the showcase.</summary>
-        internal bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
+        /// <summary>
+        /// Start the showcase paused at the first effect in the configuration order.
+        /// Useful for calling from API when not currently showcasing.
+        /// </summary>
+        public void StartShowcasePaused()
+        {
+            // Create a showcase effect starting from the first effect, paused.
+            // We use the existing ShowcaseLineUp() for the effects list and a lambda
+            // that returns 0 speed (paused) initially, then the normal speed function.
+            var secondsEach = () => _settings.ShowcaseSecondsEach;
+            var speedOf = _settings.SpeedFor;
+            var showing = (name, next, seconds) =>
+            {
+                Console.WriteLine($"Showcase: {ShowcaseLabel(name)}");
+                _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next), paused: true);
+            };
+            // We need to set the showcase effect's paused state after creation.
+            // Since the constructor doesn't accept a paused flag, we create it normally
+            // then immediately pause it.
+            var tree = TreeGeometry.For(_treeClient);
+            var effectsFunc = ShowcaseLineUp;
+            var create = name => CreateEffect(name, tree);
+            var effect = new ShowcaseEffect(tree, effectsFunc, create, secondsEach, speedOf, showing);
+            effect.Pause();
+            _showcaseEffect = effect;
+            // Record the first effect as shown so Previous can work if needed.
+            _showcaseOrder.Add(effect._currentName ?? "unknown");
+        }
 
         /// <summary>Run an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
         /// (about every 25ms, or as fast as the tree can be updated if that's slower; either way it runs at the same speed).
