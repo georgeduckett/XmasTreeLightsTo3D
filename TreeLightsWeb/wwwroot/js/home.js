@@ -197,84 +197,65 @@
         }
     });
 
-    // NEW: Pause/Resume buttons
-    const pauseButton = document.createElement('button');
-    pauseButton.type = 'button';
-    pauseButton.className = 'now-button';
-    pauseButton.id = 'nowPause';
-    pauseButton.textContent = 'Pause';
-    pauseButton.hidden = true; // shown when showcase is playing
-    const actionsDiv = document.querySelector('.now-actions');
-    if (actionsDiv) actionsDiv.insertBefore(pauseButton, skipButton);
+    // NEW: Pause button
+    const pauseButton = document.getElementById('nowPause');
+    if (pauseButton) {
+        pauseButton.addEventListener('click', async () => {
+            try {
+                const data = await get('/Home/PauseShowcase');
+                update(data);
+                showcasePaused = data.showcase?.paused ?? false;
+            } catch (err) {
+                problem = `Couldn't pause: ${err.message}`;
+                tick();
+            }
+        });
+    }
 
-    const resumeButton = document.createElement('button');
-    resumeButton.type = 'button';
-    resumeButton.className = 'now-button';
-    resumeButton.id = 'nowResume';
-    resumeButton.textContent = 'Resume';
-    resumeButton.hidden = true; // shown when showcase is paused
-    actionsDiv.insertBefore(resumeButton, pauseButton);
+    // NEW: Resume button
+    const resumeButton = document.getElementById('nowResume');
+    if (resumeButton) {
+        resumeButton.addEventListener('click', async () => {
+            try {
+                const data = await get('/Home/ResumeShowcase');
+                update(data);
+                showcasePaused = data.showcase?.paused ?? false;
+            } catch (err) {
+                problem = `Couldn't resume: ${err.message}`;
+                tick();
+            }
+        });
+    }
 
-    pauseButton.addEventListener('click', async () => {
-        try {
-            const data = await get('/Home/PauseShowcase');
-            update(data);
-            showcasePaused = data.showcase?.paused ?? false;
-        } catch (err) {
-            problem = `Couldn't pause: ${err.message}`;
-            tick();
-        }
-    });
+    // NEW: Previous button
+    const prevButtonEl = document.getElementById('nowPrev');
+    if (prevButtonEl) {
+        prevButtonEl.addEventListener('click', async () => {
+            try {
+                const data = await get('/Home/PreviousShowcase');
+                update(data);
+                showcasePaused = data.showcase?.paused ?? false;
+            } catch (err) {
+                problem = `Couldn't go previous: ${err.message}`;
+                tick();
+            }
+        });
+    }
 
-    resumeButton.addEventListener('click', async () => {
-        try {
-            const data = await get('/Home/ResumeShowcase');
-            update(data);
-            showcasePaused = data.showcase?.paused ?? false;
-        } catch (err) {
-            problem = `Couldn't resume: ${err.message}`;
-            tick();
-        }
-    });
-
-    // NEW: Previous/Next buttons
-    const prevButtonEl = document.createElement('button');
-    prevButtonEl.type = 'button';
-    prevButtonEl.className = 'now-button';
-    prevButtonEl.id = 'nowPrev';
-    prevButtonEl.textContent = 'Prev';
-    prevButtonEl.hidden = true;
-    actionsDiv.insertBefore(prevButtonEl, pauseButton);
-
-    const nextButton = document.createElement('button');
-    nextButton.type = 'button';
-    nextButton.className = 'now-button';
-    nextButton.id = 'nowNext';
-    nextButton.textContent = 'Next';
-    nextButton.hidden = true;
-    actionsDiv.insertBefore(nextButton, prevButtonEl);
-
-    prevButtonEl.addEventListener('click', async () => {
-        try {
-            const data = await get('/Home/PreviousShowcase');
-            update(data);
-            showcasePaused = data.showcase?.paused ?? false;
-        } catch (err) {
-            problem = `Couldn't go previous: ${err.message}`;
-            tick();
-        }
-    });
-
-    nextButton.addEventListener('click', async () => {
-        try {
-            const data = await get('/Home/NextShowcase');
-            update(data);
-            showcasePaused = data.showcase?.paused ?? false;
-        } catch (err) {
-            problem = `Couldn't go next: ${err.message}`;
-            tick();
-        }
-    });
+    // NEW: Next button
+    const nextButton = document.getElementById('nowNext');
+    if (nextButton) {
+        nextButton.addEventListener('click', async () => {
+            try {
+                const data = await get('/Home/NextShowcase');
+                update(data);
+                showcasePaused = data.showcase?.paused ?? false;
+            } catch (err) {
+                problem = `Couldn't go next: ${err.message}`;
+                tick();
+            }
+        });
+    }
 
     skipButton.addEventListener('click', async () => {
         try {
