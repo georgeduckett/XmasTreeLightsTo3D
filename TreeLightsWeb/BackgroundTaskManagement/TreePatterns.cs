@@ -92,8 +92,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             return _showcaseOrder[idx];
         }
 
-        /// <summary>
-        /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
+        /// <summary>Get the current pause state of the showcase.</summary>
+        internal bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
+
+        /// <summary>Get the current pause state of the showcase.</summary>
+        internal bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
+
+        /// <summary>Run an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
         /// (about every 25ms, or as fast as the tree can be updated if that's slower; either way it runs at the same speed).
         /// When <paramref name="speedAnimation"/> is given, its configured speed multiplier scales how fast time passes for it
         /// (accumulated from frame deltas, so changing the speed while it's running is smooth).
