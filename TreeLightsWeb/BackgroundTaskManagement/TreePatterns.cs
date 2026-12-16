@@ -96,14 +96,49 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         internal bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
 
         /// <summary>
-        /// Start the showcase paused at the first effect in the configuration order.
-        /// Useful for calling from API when not currently showcasing.
+        /// Start the showcase paused, anchored to a given effect (or the first effect if none given).
+        /// If the current playing animation is in the showcase list, next means the one after it
+        /// in the config order; previous means the one before it.
+        /// If nothing is playing or it's not in the list, start at the first effect in config order.
         /// </summary>
-        public void StartShowcasePaused()
+        public void StartShowcaseFromEffect(string? currentlyPlayingName, bool forward)
         {
-            // Create a showcase effect starting from the first effect, paused.
-            // We use the existing ShowcaseLineUp() for the effects list and a lambda
-            // that returns 0 speed (paused) initially, then the normal speed function.
+            var effects = ShowcaseLineUp();
+            if (effects.Count == 0) return;
+
+            // Determine the starting index in the showcase config order.
+            int startIndex;
+            if (!string.IsNullOrEmpty(currentlyPlayingName) && effects.Contains(currentlyPlayingName))
+            {
+                // The current animation is in the showcase list.
+                var currentIdx = effects.IndexOf(currentlyPlayingName);
+                if (forward)
+                {
+                    // Next: go to the one after it in the config order.
+                    startIndex = (currentIdx + 1) % effects.Count;
+                }
+                else
+                {
+                    // Previous: go to the one before it (wrap to last).
+                    startIndex = (currentIdx - 1 + effects.Count) % effects.Count;
+                }
+            }
+            else
+            {
+                // Nothing playing, or not in showcase list: start at the first effect.
+                startIndex = 0;
+            }
+
+            var startName = effects[startIndex];
+
+            // Create a custom effect list that puts startName first.
+            var orderedEffects = new List<string> { startName };
+            // Add the rest in the normal order, skipping startName.
+            foreach (var name in effects)
+            {
+                if (name != startName) orderedEffects.Add(name);
+            }
+
             var secondsEach = () => _settings.ShowcaseSecondsEach;
             var speedOf = _settings.SpeedFor;
             var showing = (name, next, seconds) =>
@@ -111,17 +146,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 Console.WriteLine($"Showcase: {ShowcaseLabel(name)}");
                 _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next), paused: true);
             };
-            // We need to set the showcase effect's paused state after creation.
-            // Since the constructor doesn't accept a paused flag, we create it normally
-            // then immediately pause it.
+
             var tree = TreeGeometry.For(_treeClient);
-            var effectsFunc = ShowcaseLineUp;
+            var effectsFunc = () => (IReadOnlyList<string>)orderedEffects;
             var create = name => CreateEffect(name, tree);
             var effect = new ShowcaseEffect(tree, effectsFunc, create, secondsEach, speedOf, showing);
             effect.Pause();
             _showcaseEffect = effect;
-            // Record the first effect as shown so Previous can work if needed.
-            _showcaseOrder.Add(effect._currentName ?? "unknown");
+            _showcaseOrder.Add(startName);
         }
 
         /// <summary>Run an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
