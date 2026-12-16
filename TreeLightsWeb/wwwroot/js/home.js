@@ -15,6 +15,7 @@
     const stopButton = document.getElementById('nowStop');
     const showcaseButton = document.getElementById('nowShowcase');
     const skipButton = document.getElementById('nowSkip');
+    const prevButton = document.getElementById('nowPrev'); // NEW
     const announce = document.getElementById('nowAnnounce');
     const garland = [...document.querySelectorAll('.garland-bulb')];
     const tiles = [...document.querySelectorAll('.tiles [data-name]')];
@@ -23,6 +24,7 @@
     let state = JSON.parse(document.getElementById('nowPlaying').textContent);
     let received = performance.now();
     let problem = null;
+    let showcasePaused = false; // NEW
 
     const tileFor = name => tiles.find(tile => tile.dataset.name === name);
     const colours = name => tileFor(name)?.dataset.lights.split(',') ?? ['#fff1d0'];
@@ -37,6 +39,7 @@
         state = newState;
         received = performance.now();
         problem = null;
+        showcasePaused = newState.showcase?.paused ?? false; // NEW: sync pause state from server
         render();
     }
 
@@ -64,6 +67,7 @@
         stopButton.hidden = !playing;
         showcaseButton.hidden = !!playing;
         skipButton.hidden = playing !== 'Showcase';
+        prevButton.hidden = playing !== 'Showcase'; // NEW: hide prev when not in showcase
         contextLabel.textContent = playing === 'Showcase' ? 'Showcase · On the tree now' : 'On the tree now';
         title.textContent = !playing ? 'Nothing from here' : showcase ? showcase.label : state.label;
         const lights = colours(showcase ? showcase.name : playing);
@@ -154,14 +158,19 @@
         return response.json();
     }
 
-    async function play(name, text, tile) {
-        tile?.classList.add('is-starting');
+    async function get(url) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error((await response.text()) || response.statusText);
+        return response.json();
+    }
+
+    async function loadState() {
         try {
-            update(await post('/Home/Play', { name, text }));
+            const data = await get('/Home/CurrentlyPlaying');
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false; // NEW
         } catch (err) {
-            tile?.classList.remove('is-starting');
-            problem = `Couldn't start it: ${err.message}`;
-            tick();
+            problem = `Couldn't load state: ${err.message}`;
         }
     }
 
@@ -178,6 +187,94 @@
     }
 
     showcaseButton.addEventListener('click', () => play('Showcase', null, tileFor('Showcase')));
+
+    skipButton.addEventListener('click', async () => {
+        try {
+            update(await post('/Home/SkipShowcase'));
+        } catch (err) {
+            problem = `Couldn't skip: ${err.message}`;
+            tick();
+        }
+    });
+
+    // NEW: Pause/Resume buttons
+    const pauseButton = document.createElement('button');
+    pauseButton.type = 'button';
+    pauseButton.className = 'now-button';
+    pauseButton.id = 'nowPause';
+    pauseButton.textContent = 'Pause';
+    pauseButton.hidden = true; // shown when showcase is playing
+    const actionsDiv = document.querySelector('.now-actions');
+    if (actionsDiv) actionsDiv.insertBefore(pauseButton, skipButton);
+
+    const resumeButton = document.createElement('button');
+    resumeButton.type = 'button';
+    resumeButton.className = 'now-button';
+    resumeButton.id = 'nowResume';
+    resumeButton.textContent = 'Resume';
+    resumeButton.hidden = true; // shown when showcase is paused
+    actionsDiv.insertBefore(resumeButton, pauseButton);
+
+    pauseButton.addEventListener('click', async () => {
+        try {
+            const data = await get('/Home/PauseShowcase');
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false;
+        } catch (err) {
+            problem = `Couldn't pause: ${err.message}`;
+            tick();
+        }
+    });
+
+    resumeButton.addEventListener('click', async () => {
+        try {
+            const data = await get('/Home/ResumeShowcase');
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false;
+        } catch (err) {
+            problem = `Couldn't resume: ${err.message}`;
+            tick();
+        }
+    });
+
+    // NEW: Previous/Next buttons
+    const prevButtonEl = document.createElement('button');
+    prevButtonEl.type = 'button';
+    prevButtonEl.className = 'now-button';
+    prevButtonEl.id = 'nowPrev';
+    prevButtonEl.textContent = 'Prev';
+    prevButtonEl.hidden = true;
+    actionsDiv.insertBefore(prevButtonEl, pauseButton);
+
+    const nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.className = 'now-button';
+    nextButton.id = 'nowNext';
+    nextButton.textContent = 'Next';
+    nextButton.hidden = true;
+    actionsDiv.insertBefore(nextButton, prevButtonEl);
+
+    prevButtonEl.addEventListener('click', async () => {
+        try {
+            const data = await get('/Home/PreviousShowcase');
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false;
+        } catch (err) {
+            problem = `Couldn't go previous: ${err.message}`;
+            tick();
+        }
+    });
+
+    nextButton.addEventListener('click', async () => {
+        try {
+            const data = await get('/Home/NextShowcase');
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false;
+        } catch (err) {
+            problem = `Couldn't go next: ${err.message}`;
+            tick();
+        }
+    });
 
     skipButton.addEventListener('click', async () => {
         try {
@@ -206,7 +303,9 @@
     // Kept up to date by the server; if that can't connect, by asking every few seconds
     async function refresh() {
         try {
-            update(await (await fetch('/Home/CurrentlyPlaying')).json());
+            const data = await (await fetch('/Home/CurrentlyPlaying')).json();
+            update(data);
+            showcasePaused = data.showcase?.paused ?? false; // NEW
         } catch { /* (tried again later) */ }
     }
 
