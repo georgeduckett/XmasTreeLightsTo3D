@@ -1,4 +1,4 @@
-﻿/* The home page: what's on the tree now (a night-sky panel with a garland of lights in the playing animation's colours),
+/* The home page: what's on the tree now (a night-sky panel with a garland of lights in the playing animation's colours),
    then every animation as a tile with its colours as a short string of lights. Only what's playing glows. */
 
 .home {
@@ -172,6 +172,7 @@
 
 .now-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
 }
 
@@ -201,6 +202,21 @@
 
 .now-button:focus-visible {
     outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+/* Secondary buttons (Pause, Resume, Prev, Next) */
+.now-button-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.now-button-secondary:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.now-button-secondary:focus-visible {
+    outline: 3px solid var(--glow);
     outline-offset: 2px;
 }
 
