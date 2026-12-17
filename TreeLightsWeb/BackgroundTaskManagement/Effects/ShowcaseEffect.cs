@@ -1,5 +1,4 @@
 using static TreeLightsWeb.BackgroundTaskManagement.Effects.EffectMaths;
-using TreeLightsWeb.BackgroundTaskManagement;
 
 namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
@@ -80,11 +79,44 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
         public void RequestSkip() => _skipRequested = true;
 
-        /// <summary>Requests moving to the previous effect (reverse order of next).</summary>
-        public void RequestPrevious() => _skipRequested = true; // will be distinguished in Render
+        /// <summary>
+        /// Requests moving to the previous effect (reverse order to next).
+        /// </summary>
+        public void RequestPrevious()
+        {
+            // Mark that we want to go backwards; the Render method will check a new flag.
+            _skipRequested = true;
+            _previousRequested = true;
+        }
 
-        /// <summary>Requests moving to the next effect.</summary>
+        private bool _previousRequested;
+
+        /// <summary>
+        /// Requests moving to the next effect.
+        /// </summary>
         public void RequestNext() => _skipRequested = true;
+
+        /// <summary>
+        /// Pauses the showcase timer while keeping the current animation playing.
+        /// Useful for manual navigation: pause, then use next/previous, then unpause.
+        /// </summary>
+        public void Pause()
+        {
+            Paused = true;
+        }
+
+        /// <summary>
+        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
+        /// </summary>
+        public void Resume()
+        {
+            Paused = false;
+        }
+
+        /// <summary>
+        /// Gets whether the showcase is currently paused.
+        /// </summary>
+        public bool IsPaused => Paused;
 
         public void Render(float t, float dt, ColourBuffer frame)
         {
@@ -160,39 +192,5 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             (_current as IDisposable)?.Dispose();
             (_incoming as IDisposable)?.Dispose();
         }
-
-        private float SecondsEach() => MathF.Max(TransitionSeconds + 1, _secondsEach());
-
-        /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
-        public void RequestNext() => _skipRequested = true;
-
-        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
-        public void RequestPrevious()
-        {
-            // Mark that we want to go backwards; the Render method will check a new flag.
-            _skipRequested = true;
-            _previousRequested = true;
-        }
-
-        private bool _previousRequested;
-
-        /// <summary>
-        /// Pauses the showcase timer while keeping the current animation playing.
-        /// Useful for manual navigation: pause, then use next/previous, then unpause.
-        /// </summary>
-        public void Pause()
-        {
-            Paused = true;
-        }
-
-        /// <summary>
-        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
-        /// </summary>
-        public void Resume()
-        {
-            Paused = false;
-        }
-
-        public bool IsPaused => Paused;
     }
 }
