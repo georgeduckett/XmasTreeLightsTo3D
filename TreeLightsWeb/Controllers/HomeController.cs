@@ -71,6 +71,54 @@ namespace TreeLightsWeb.Controllers
             return Json(_nowPlaying.State);
         }
 
+        /// <summary>Pauses the showcase timer while keeping the current animation playing.</summary>
+        [HttpGet]
+        public IActionResult PauseShowcase()
+        {
+            if (_nowPlaying.State.Name != nameof(TreePatterns.Showcase)) return Json(_nowPlaying.State);
+            _treePatterns.PauseShowcase();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Resumes the showcase timer, re-introducing the countdown.</summary>
+        [HttpGet]
+        public IActionResult ResumeShowcase()
+        {
+            if (_nowPlaying.State.Name != nameof(TreePatterns.Showcase)) return Json(_nowPlaying.State);
+            _treePatterns.ResumeShowcase();
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Requests moving to the next effect in the Showcase order.</summary>
+        [HttpGet]
+        public IActionResult NextShowcase()
+        {
+            var state = _nowPlaying.State;
+            if (state.Name == nameof(TreePatterns.Showcase))
+            {
+                _treePatterns.RequestShowcaseNext();
+                return Json(_nowPlaying.State);
+            }
+            // Not currently showcasing: start the showcase anchored to the currently playing animation.
+            _treePatterns.StartShowcaseFromEffect(state.Name, forward: true);
+            return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
+        [HttpGet]
+        public IActionResult PreviousShowcase()
+        {
+            var state = _nowPlaying.State;
+            if (state.Name == nameof(TreePatterns.Showcase))
+            {
+                _treePatterns.RequestShowcasePrevious();
+                return Json(_nowPlaying.State);
+            }
+            // Not currently showcasing: start the showcase anchored to the currently playing animation.
+            _treePatterns.StartShowcaseFromEffect(state.Name, forward: false);
+            return Json(_nowPlaying.State);
+        }
+
         /// <summary>What's playing on the tree.</summary>
         [HttpGet]
         public IActionResult CurrentlyPlaying()
