@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.FileProvider;
 using System.Diagnostics;
 using System.Numerics;
 using TreeLightsWeb.BackgroundTaskManagement;
