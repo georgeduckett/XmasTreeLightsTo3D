@@ -65,6 +65,86 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         public void RequestShowcaseSkip() => _showcaseEffect?.RequestSkip();
 
         /// <summary>
+        /// Pauses the showcase timer while keeping the current animation playing.
+        /// Useful for manual navigation: pause, then use next/previous, then unpause.
+        /// </summary>
+        public void PauseShowcase() => _showcaseEffect?.Pause();
+
+        /// <summary>
+        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
+        /// </summary>
+        public void ResumeShowcase() => _showcaseEffect?.Resume();
+
+        /// <summary>Requests moving to the next effect in the Showcase order.</summary>
+        public void RequestShowcaseNext() => _showcaseEffect?.RequestNext();
+
+        /// <summary>Requests moving to the previous effect (reverse order to next).</summary>
+        public void RequestShowcasePrevious() => _showcaseEffect?.RequestPrevious();
+
+        /// <summary>Get the current pause state of the showcase.</summary>
+        public bool GetShowcasePaused() => _showcaseEffect?.IsPaused ?? false;
+
+        /// <summary>
+        /// Start the showcase paused, anchored to a given effect (or the first effect if none given).
+        /// If the current playing animation is in the showcase list, next means the one after it
+        /// in the config order; previous means the one before it.
+        /// If nothing is playing or it's not in the list, start at the first effect in config order.
+        /// </summary>
+        public void StartShowcaseFromEffect(string? currentlyPlayingName, bool forward)
+        {
+            var effects = ShowcaseLineUp();
+            if (effects.Count == 0) return;
+
+            // Determine the starting index in the showcase config order.
+            int startIndex;
+            if (!string.IsNullOrEmpty(currentlyPlayingName) && effects.Contains(currentlyPlayingName))
+            {
+                // The current animation is in the showcase list.
+                var currentIdx = effects.IndexOf(currentlyPlayingName);
+                if (forward)
+                {
+                    // Next: go to the one after it in the config order.
+                    startIndex = (currentIdx + 1) % effects.Count;
+                }
+                else
+                {
+                    // Previous: go to the one before it (wrap to last).
+                    startIndex = (currentIdx - 1 + effects.Count) % effects.Count;
+                }
+            }
+            else
+            {
+                // Nothing playing, or not in showcase list: start at the first effect.
+                startIndex = 0;
+            }
+
+            var startName = effects[startIndex];
+
+            // Create a custom effect list that puts startName first.
+            var orderedEffects = new List<string> { startName };
+            // Add the rest in the normal order, skipping startName.
+            foreach (var name in effects)
+            {
+                if (name != startName) orderedEffects.Add(name);
+            }
+
+            var secondsEach = () => _settings.ShowcaseSecondsEach;
+            var speedOf = _settings.SpeedFor;
+            var showing = (name, next, seconds) =>
+            {
+                Console.WriteLine($"Showcase: {ShowcaseLabel(name)}");
+                _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next), paused: true);
+            };
+
+            var tree = TreeGeometry.For(_treeClient);
+            var effectsFunc = () => (IReadOnlyList<string>)orderedEffects;
+            var create = name => CreateEffect(name, tree);
+            var effect = new ShowcaseEffect(tree, effectsFunc, create, secondsEach, speedOf, showing);
+            effect.Pause();
+            _showcaseEffect = effect;
+        }
+
+        /// <summary>
         /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
         /// (about every 25ms, or as fast as the tree can be updated if that's slower; either way it runs at the same speed).
         /// When <paramref name="speedAnimation"/> is given, its configured speed multiplier scales how fast time passes for it
