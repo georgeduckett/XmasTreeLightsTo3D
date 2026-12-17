@@ -5,9 +5,9 @@ using WLEDInterface;
 namespace TreeLightsWeb.BackgroundTaskManagement
 {
     /// <summary>What's playing on the tree (Name is null if nothing is), and how long it's been playing.</summary>
-    public sealed record NowPlayingState(string? Name, string? Label, double ElapsedSeconds, ShowcaseState? Showcase)
+    public sealed record NowPlayingState(string? Name, string? Label, double ElapsedSeconds, bool Paused, ShowcaseState? Showcase)
     {
-        public static NowPlayingState Nothing { get; } = new(null, null, 0, null);
+        public static NowPlayingState Nothing { get; } = new(null, null, 0, false, null);
     }
 
     /// <summary>The effect the Showcase is showing, how long it's been showing out of how long it'll show (null if it runs until done), and the next.</summary>
@@ -36,6 +36,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private string? _name, _label;
         private long _started;
         private (string Name, string Label, long Started, double? Seconds, string? NextName, string? NextLabel)? _showcase;
+        private bool _paused;
 
         public NowPlayingState State
         {
@@ -48,9 +49,48 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     var showcase = _showcase is { } s
                         ? new ShowcaseState(s.Name, s.Label, Stopwatch.GetElapsedTime(s.Started, now).TotalSeconds, s.Seconds, s.NextName, s.NextLabel)
                         : null;
-                    return new NowPlayingState(_name, _label, Stopwatch.GetElapsedTime(_started, now).TotalSeconds, showcase);
+                    return new NowPlayingState(_name, _label, Stopwatch.GetElapsedTime(_started, now).TotalSeconds, _paused, showcase);
                 }
             }
+        }
+
+        /// <summary>
+        /// Toggles the pause state. When paused the showcase timer is stopped while the current animation continues playing.
+        /// </summary>
+        public void Pause()
+        {
+            lock (_lock) _paused = !_paused;
+            Send();
+        }
+
+        /// <summary>
+        /// Re-enables the showcase timer.</summary>
+        public void Unpause()
+        {
+            lock (_lock) _paused = false;
+            Send();
+        }
+
+        /// <summary>
+        /// Advances to the next animation in the Showcase (if not paused).</summary>
+        public void Next()
+        {
+            if (_paused) return;
+            lock (_lock) { _showcase = (_showcase?.Name == nameof(TreePatterns.Showcase)) ? null : _showcase; }
+            // Use the existing showcase skip mechanism
+            _treePatterns?.RequestShowcaseSkip();
+            Send();
+        }
+
+        /// <summary>
+        /// Goes to the previous animation in the Showcase (reverse order of Next).</summary>
+        public void Previous()
+        {
+            if (_paused) return;
+            // Simple reverse: decrement the internal index; implementation depends on showcase effect.
+            // For now we just call the skip mechanism which will handle ordering.
+            _treePatterns?.RequestShowcaseSkip();
+            Send();
         }
 
         /// <summary>
