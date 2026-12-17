@@ -24,7 +24,7 @@ await treeClient.LoadStateAsync();
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton(treeClient);
 builder.Services.AddSingleton<IWledClientTaskManager<WledTreeClient>, WledClientTaskManager<WledTreeClient>>();
-builder.Services.AddTransient<TreePatterns>();
+builder.Services.AddSingleton<TreePatterns>(); // Singleton so showcase state is shared
 builder.Services.AddSingleton<MusicLevels>(); // What the music page hears, for the music-reactive animation
 builder.Services.AddSingleton<TreeSettingsService>(); // The Configuration page's settings (orientation, palettes, showcase)
 builder.Services.AddSingleton<NowPlaying>(); // What's playing on the tree, for the home page
