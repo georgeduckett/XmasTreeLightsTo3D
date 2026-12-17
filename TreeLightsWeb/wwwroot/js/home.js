@@ -154,6 +154,12 @@
         return response.json();
     }
 
+    async function get(url) {
+        const response = await fetch(url, { method: 'GET' });
+        if (!response.ok) throw new Error((await response.text()) || response.statusText);
+        return response.json();
+    }
+
     async function play(name, text, tile) {
         tile?.classList.add('is-starting');
         try {
@@ -195,6 +201,24 @@
             problem = `Couldn't stop it: ${err.message}`;
             tick();
         }
+    });
+
+    // Pause/Next/Previous/Unpause controls
+    document.getElementById('nowPause')?.addEventListener('click', async () => {
+        try { update(await get('/api/Showcase/pause')); }
+        catch (err) { problem = `Couldn't pause: ${err.message}`; tick(); }
+    });
+    document.getElementById('nowNext')?.addEventListener('click', async () => {
+        try { update(await get('/api/Showcase/next')); }
+        catch (err) { problem = `Couldn't go next: ${err.message}`; tick(); }
+    });
+    document.getElementById('nowPrevious')?.addEventListener('click', async () => {
+        try { update(await get('/api/Showcase/previous')); }
+        catch (err) { problem = `Couldn't go previous: ${err.message}`; tick(); }
+    });
+    document.getElementById('nowUnpause')?.addEventListener('click', async () => {
+        try { update(await get('/api/Showcase/unpause')); }
+        catch (err) { problem = `Couldn't unpause: ${err.message}`; tick(); }
     });
 
     for (const link of document.querySelectorAll('[data-confirm]')) {
