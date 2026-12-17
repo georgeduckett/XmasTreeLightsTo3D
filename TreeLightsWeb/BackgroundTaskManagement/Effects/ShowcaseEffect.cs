@@ -23,8 +23,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private readonly ColourBuffer _incomingFrame;
         private readonly Random _random = new();
         private readonly Queue<string> _order = new();
+        private readonly Stack<string> _history = new();
         private string? _lastShown;
-        private string? _previouslyShown;
 
         private ITreeEffect _current;
         private string _currentName;
@@ -67,12 +67,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 if (_previousRequested)
                 {
                     _previousRequested = false;
-                    StartPreviousTransition(t);
+                    StartTransition(t, goingForward: false);
                 }
                 else
                 {
                     _skipRequested = false;
-                    StartTransition(t);
+                    StartTransition(t, goingForward: true);
                 }
             }
 
@@ -135,18 +135,45 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private ITreeEffect Start(string name)
         {
             var effect = _create(name);
-            _showing?.Invoke(name, Upcoming(), effect is ICompletableEffect ? null : SecondsEach());
+            _showing?.Invoke(name, Upcoming(goingForward: true), effect is ICompletableEffect ? null : SecondsEach());
             return effect;
         }
 
-        private void StartTransition(float t)
+        private void StartTransition(float t, bool goingForward)
         {
-            _previouslyShown = _currentName;
-            _incomingName = NextName();
+            string incomingName;
+            if (goingForward)
+            {
+                // Going forward: push current to history, get next from queue
+                _history.Push(_currentName);
+                incomingName = NextName();
+            }
+            else
+            {
+                // Going backward: pop from history (if available), otherwise generate previous round
+                if (_history.Count > 0)
+                {
+                    // Put current back to front of queue (it becomes "next" when we go forward again)
+                    _order.Enqueue(_currentName);
+                    incomingName = _history.Pop();
+                }
+                else
+                {
+                    // No history - generate a new shuffled round and go to the end of it
+                    incomingName = PreviousName();
+                }
+            }
+
+            _incomingName = incomingName;
             _incoming = Start(_incomingName);
             _incomingTime = 0;
             _incomingStart = t;
             _transitions++;
+            SetupTransitionGeometry();
+        }
+
+        private void SetupTransitionGeometry()
+        {
             if (_transitions % 2 == 0)
             {
                 // A plane tilted at a random angle (not too near horizontal or vertical) sweeping right across the tree
@@ -170,53 +197,36 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
         }
 
-        private void StartPreviousTransition(float t)
-        {
-            if (_previouslyShown == null) return; // No previous to go back to
-
-            // Put the current effect back at the front of the queue (it becomes "next")
-            _order.Enqueue(_currentName);
-            
-            // The previous effect becomes the incoming one
-            _incomingName = _previouslyShown;
-            _incoming = Start(_incomingName);
-            _incomingTime = 0;
-            _incomingStart = t;
-            _transitions++;
-            
-            // Use same transition type as the next one would have used
-            if (_transitions % 2 == 0)
-            {
-                var azimuth = _random.NextSingle() * Tau;
-                var elevation = (_random.NextSingle() * 2 - 1) * 0.6f;
-                _nx = MathF.Cos(elevation) * MathF.Cos(azimuth);
-                _ny = MathF.Cos(elevation) * MathF.Sin(azimuth);
-                _nz = MathF.Sin(elevation);
-                float min = float.MaxValue, max = float.MinValue;
-                for (var i = 0; i < _tree.Count; i++)
-                {
-                    var along = _tree.X[i] * _nx + _tree.Y[i] * _ny + _tree.Z[i] * _nz;
-                    min = MathF.Min(min, along);
-                    max = MathF.Max(max, along);
-                }
-                (_from, _to) = (min - 2 * EdgeWidth, max + 2 * EdgeWidth);
-            }
-            else
-            {
-                _handAngle = _random.NextSingle() * Tau;
-            }
-        }
-
         private string NextName()
         {
-            var name = Upcoming();
+            var name = Upcoming(goingForward: true);
             _order.Dequeue();
             _lastShown = name;
             return name;
         }
 
+        private string PreviousName()
+        {
+            var effects = _effects();
+            // Generate a new shuffled round
+            var shuffled = effects.OrderBy(_ => _random.Next()).ToList();
+            if (shuffled.Count > 1 && shuffled[0] == _lastShown)
+            {
+                // Don't show the same effect twice in a row
+                (shuffled[0], shuffled[^1]) = (shuffled[^1], shuffled[0]);
+            }
+            // For previous, we want to go to the END of this new round (so going forward from there goes through it normally)
+            // Add all but the last to the queue, the last becomes our "previous"
+            for (int i = 0; i < shuffled.Count - 1; i++)
+            {
+                _order.Enqueue(shuffled[i]);
+            }
+            _lastShown = shuffled[^1];
+            return _lastShown;
+        }
+
         /// <summary>The next in the shuffled order that's still wanted (shuffling the next round, if this one's finished).</summary>
-        private string Upcoming()
+        private string Upcoming(bool goingForward)
         {
             var effects = _effects();
             while (_order.Count > 0 && !effects.Contains(_order.Peek()))
