@@ -64,6 +64,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>Skips to the next animation in the Showcase, if the Showcase is running.</summary>
         public void RequestShowcaseSkip() => _showcaseEffect?.RequestSkip();
 
+        /// <summary>Goes to the previous animation in the Showcase (reverse of next), if the Showcase is running.</summary>
+        public void RequestPrevious() => _showcaseEffect?.RequestPrevious();
+
         /// <summary>
         /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
         /// (about every 25ms, or as fast as the tree can be updated if that's slower; either way it runs at the same speed).
