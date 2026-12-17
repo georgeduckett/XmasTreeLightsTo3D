@@ -504,7 +504,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             public float End, FadeLength, TailFade;
         }
 
-        private static void DrawSnake(SnakeGame.Snake snake, BodyShape shape, float p, ColourBuffer frame)
+        private void DrawSnake(SnakeGame.Snake snake, BodyShape shape, float p, ColourBuffer frame)
         {
             var leds = snake.Body;
             // Its head glides from the LED it's leaving (1 LED behind it) to the next (0) over the move (or fades in, if it's
