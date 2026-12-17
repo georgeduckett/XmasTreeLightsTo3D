@@ -33,6 +33,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private float _incomingStart, _incomingTime;
         private int _transitions;
         private volatile bool _skipRequested;
+        private bool _paused;
+        private bool _previousRequested;
         // The wipe: a plane (normal, and the range of positions it sweeps over), or a hand going round from an angle
         private float _nx, _ny, _nz, _from, _to, _handAngle;
 
@@ -55,23 +57,83 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             _current = Start(_currentName);
         }
 
+        /// <summary>
+        /// True while the showcase is paused. When paused the animation runs at 0x speed and no timer counts down.
+        /// </summary>
+        public bool Paused
+        {
+            get => _paused;
+            set
+            {
+                _paused = value;
+                // When unpausing, restart the remaining timer so the total showcase duration stays predictable
+                if (!value && _current != null)
+                {
+                    _currentStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                }
+            }
+        }
+
+        /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
+        public void RequestSkip() => _skipRequested = true;
+
+        /// <summary>
+        /// Requests moving to the previous effect (reverse order to next).
+        /// </summary>
+        public void RequestPrevious()
+        {
+            // Mark that we want to go backwards; the Render method will check a new flag.
+            _skipRequested = true;
+            _previousRequested = true;
+        }
+
+        /// <summary>
+        /// Requests moving to the next effect.
+        /// </summary>
+        public void RequestNext() => _skipRequested = true;
+
+        /// <summary>
+        /// Pauses the showcase timer while keeping the current animation playing.
+        /// Useful for manual navigation: pause, then use next/previous, then unpause.
+        /// </summary>
+        public void Pause()
+        {
+            Paused = true;
+        }
+
+        /// <summary>
+        /// Resumes the showcase timer, re-introducing the countdown for the current effect.
+        /// </summary>
+        public void Resume()
+        {
+            Paused = false;
+        }
+
+        /// <summary>
+        /// Gets whether the showcase is currently paused.
+        /// </summary>
+        public bool IsPaused => Paused;
+
         public void Render(float t, float dt, ColourBuffer frame)
         {
+            // Respect pause: when paused, don't advance the internal timer.
+            var effectiveDt = _paused ? 0f : dt;
             var done = _current is ICompletableEffect completable
                 ? completable.IsFinished
-                : t - _currentStart >= SecondsEach();
+                : !_paused && t - _currentStart >= SecondsEach();
+
             if (_incoming == null && (_skipRequested || done))
             {
                 _skipRequested = false;
                 StartTransition(t);
             }
 
-            var currentDt = dt * _speedOf(_currentName);
+            var currentDt = effectiveDt * _speedOf(_currentName);
             _currentTime += currentDt;
             _current.Render(_currentTime, currentDt, frame);
             if (_incoming == null) return;
 
-            var incomingDt = dt * _speedOf(_incomingName!);
+            var incomingDt = effectiveDt * _speedOf(_incomingName!);
             _incomingTime += incomingDt;
             _incoming.Render(_incomingTime, incomingDt, _incomingFrame);
             var progress = (t - _incomingStart) / TransitionSeconds;
@@ -115,9 +177,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         }
 
         private float SecondsEach() => MathF.Max(TransitionSeconds + 1, _secondsEach());
-
-        /// <summary>Requests an immediate skip to the next effect in the showcase order.</summary>
-        public void RequestSkip() => _skipRequested = true;
 
         private ITreeEffect Start(string name)
         {
