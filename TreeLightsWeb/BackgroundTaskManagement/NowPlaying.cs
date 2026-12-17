@@ -77,7 +77,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         {
             if (_paused) return;
             lock (_lock) { _showcase = (_showcase?.Name == nameof(TreePatterns.Showcase)) ? null : _showcase; }
-            // Use the existing showcase skip mechanism
             _treePatterns?.RequestShowcaseSkip();
             Send();
         }
@@ -87,9 +86,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         public void Previous()
         {
             if (_paused) return;
-            // Simple reverse: decrement the internal index; implementation depends on showcase effect.
-            // For now we just call the skip mechanism which will handle ordering.
-            _treePatterns?.RequestShowcaseSkip();
+            lock (_lock) { _showcase = (_showcase?.Name == nameof(TreePatterns.Showcase)) ? null : _showcase; }
+            _treePatterns?.RequestPrevious();
             Send();
         }
 
