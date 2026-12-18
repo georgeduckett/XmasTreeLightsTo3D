@@ -7,7 +7,7 @@ using WLEDInterface;
 
 namespace TreeLightsWeb.BackgroundTaskManagement
 {
-    public partial class TreePatterns
+    public partial class TreePatterns : IShowcaseControl
     {
         // The browser preview (the Tree page) is sent the LEDs' colours at most this often, so a fast animation can't flood it
         private const int PreviewIntervalMS = 50;
