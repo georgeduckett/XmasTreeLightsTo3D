@@ -86,9 +86,13 @@ namespace TreeLightsWeb.Settings
         }
         private volatile bool _guideRunning;
 
+        /// <summary>Raised after settings are updated and saved.</summary>
+        public event Action? SettingsChanged;
+
         /// <summary>Changes the settings (made sensible, e.g. there's always a palette in use) and saves them.</summary>
         public TreeSettings Update(Action<TreeSettings> change)
         {
+            TreeSettings result;
             lock (_lock)
             {
                 var updated = Copy(_settings);
@@ -103,8 +107,10 @@ namespace TreeLightsWeb.Settings
                 {
                     _client.SetDimmestLevel(updated.DimmestLevel, updated.SwitchOffBelowPercent / 100.0);
                 }
-                return Copy(updated);
+                result = Copy(updated);
             }
+            SettingsChanged?.Invoke();
+            return result;
         }
 
         private TreeSettings Load()

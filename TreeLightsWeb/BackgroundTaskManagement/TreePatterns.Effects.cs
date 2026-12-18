@@ -79,13 +79,20 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// which is next, are shown on the home page).
         /// </summary>
         public ValueTask Showcase(WledTreeClient client, CancellationToken cancellationToken) =>
+            Showcase(client, cancellationToken, startPaused: false, stepDirection: 0);
+
+        /// <summary>
+        /// Starts the Showcase, optionally paused and stepping forward or backward from where it last was.
+        /// </summary>
+        public ValueTask Showcase(WledTreeClient client, CancellationToken cancellationToken, bool startPaused, int stepDirection) =>
             RunEffect(client, cancellationToken, tree => new ShowcaseEffect(tree, ShowcaseLineUp, name => CreateEffect(name, tree),
                 () => _settings.ShowcaseSecondsEach, _settings.SpeedFor,
-                (name, next, seconds) =>
+                (name, next, seconds, paused) =>
                 {
-                    Console.WriteLine($"Showcase: {ShowcaseLabel(name)}");
-                    _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next));
-                }));
+                    Console.WriteLine($"Showcase: {ShowcaseLabel(name)}{(paused ? " (paused)" : "")}");
+                    _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next), paused);
+                },
+                _showcaseOrder, startPaused, stepDirection));
 
         private static string ShowcaseLabel(string name) => ShowcaseEffects.FirstOrDefault(e => e.Name == name).Label ?? name;
 

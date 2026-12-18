@@ -14,7 +14,10 @@
     const showcaseMeta = document.getElementById('showcaseMeta');
     const stopButton = document.getElementById('nowStop');
     const showcaseButton = document.getElementById('nowShowcase');
-    const skipButton = document.getElementById('nowSkip');
+    const prevButton = document.getElementById('nowPrev');
+    const pauseButton = document.getElementById('nowPause');
+    const unpauseButton = document.getElementById('nowUnpause');
+    const nextButton = document.getElementById('nowNext');
     const announce = document.getElementById('nowAnnounce');
     const garland = [...document.querySelectorAll('.garland-bulb')];
     const tiles = [...document.querySelectorAll('.tiles [data-name]')];
@@ -33,6 +36,8 @@
             announce.textContent = newState.name ? `${newState.label} is playing.` : 'Nothing is playing.';
         } else if (newState.showcase?.name && newState.showcase.name !== state.showcase?.name) {
             announce.textContent = `Showcase is now showing ${newState.showcase.label}.`;
+        } else if (newState.showcase && newState.showcase.isPaused !== state.showcase?.isPaused) {
+            announce.textContent = newState.showcase.isPaused ? 'Showcase paused.' : 'Showcase unpaused.';
         }
         state = newState;
         received = performance.now();
@@ -60,11 +65,18 @@
             tile.querySelector('.tile-state').textContent = isPlaying ? 'Playing' : isShowing ? 'On now' : isNext ? 'Up next' : '';
         }
 
+        const isShowcase = playing === 'Showcase';
+        const isPaused = !!showcase?.isPaused;
         panel.classList.toggle('is-lit', !!playing);
         stopButton.hidden = !playing;
         showcaseButton.hidden = !!playing;
-        skipButton.hidden = playing !== 'Showcase';
-        contextLabel.textContent = playing === 'Showcase' ? 'Showcase · On the tree now' : 'On the tree now';
+        pauseButton.hidden = !isShowcase || isPaused;
+        unpauseButton.hidden = !isShowcase || !isPaused;
+        prevButton.hidden = false;
+        nextButton.hidden = false;
+        contextLabel.textContent = isShowcase
+            ? (isPaused ? 'Showcase (Paused) · On the tree now' : 'Showcase · On the tree now')
+            : 'On the tree now';
         title.textContent = !playing ? 'Nothing from here' : showcase ? showcase.label : state.label;
         const lights = colours(showcase ? showcase.name : playing);
         garland.forEach((bulb, i) => bulb.style.setProperty('--c', lights[i % lights.length]));
@@ -91,11 +103,21 @@
         } else if (state.name === 'Showcase' && !showcase) {
             detail.textContent = 'Starting the Showcase.';
         } else if (showcase) {
-            const timed = showcase.seconds != null;
+            const isPaused = !!showcase.isPaused;
+            const timed = !isPaused && showcase.seconds != null;
             const next = showcase.nextName && showcase.nextName !== showcase.name ? showcase.nextLabel : null;
             progress.hidden = !timed;
             countdown.hidden = !timed;
-            if (timed) {
+            if (isPaused) {
+                detail.textContent = `Paused on ${showcase.label}.`;
+                progressFill.style.width = '0%';
+                countdown.textContent = '';
+                if (showcaseMeta) {
+                    showcaseMeta.textContent = next
+                        ? `Paused: ${showcase.label} · Next: ${next}`
+                        : `Paused: ${showcase.label}`;
+                }
+            } else if (timed) {
                 const shown = secondsSince(showcase.elapsedSeconds);
                 const left = Math.max(0, Math.ceil(showcase.seconds - shown));
                 detail.textContent = left <= 0
@@ -148,6 +170,12 @@
         return `Playing for ${hours} hour${hours === 1 ? '' : 's'}${rest ? ` ${rest} minute${rest === 1 ? '' : 's'}` : ''}.`;
     }
 
+    async function get(url) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error((await response.text()) || response.statusText);
+        return response.json();
+    }
+
     async function post(url, body) {
         const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
         if (!response.ok) throw new Error((await response.text()) || response.statusText);
@@ -179,14 +207,19 @@
 
     showcaseButton.addEventListener('click', () => play('Showcase', null, tileFor('Showcase')));
 
-    skipButton.addEventListener('click', async () => {
+    async function showcaseAction(url, errorLabel) {
         try {
-            update(await post('/Home/SkipShowcase'));
+            update(await get(url));
         } catch (err) {
-            problem = `Couldn't skip: ${err.message}`;
+            problem = `Couldn't ${errorLabel}: ${err.message}`;
             tick();
         }
-    });
+    }
+
+    prevButton.addEventListener('click', () => showcaseAction('/Home/PreviousShowcase', 'go back'));
+    pauseButton.addEventListener('click', () => showcaseAction('/Home/PauseShowcase', 'pause'));
+    unpauseButton.addEventListener('click', () => showcaseAction('/Home/UnpauseShowcase', 'unpause'));
+    nextButton.addEventListener('click', () => showcaseAction('/Home/NextShowcase', 'advance'));
 
     stopButton.addEventListener('click', async () => {
         try {

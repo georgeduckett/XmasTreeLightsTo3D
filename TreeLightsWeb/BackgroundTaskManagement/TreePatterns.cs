@@ -21,6 +21,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly NowPlaying _nowPlaying;
         private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
+        private readonly ShowcaseOrder _showcaseOrder = new();
         private ShowcaseEffect? _showcaseEffect;
 
         public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, TreeSettingsService settings, IWebHostEnvironment environment,
@@ -31,6 +32,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             _settings = settings;
             _environment = environment;
             _nowPlaying = nowPlaying;
+            _showcaseOrder.Rebuild(ShowcaseLineUp());
+            _settings.SettingsChanged += () => _showcaseOrder.Rebuild(ShowcaseLineUp());
         }
         private async Task DelayNoException(int delay, CancellationToken ct)
         {
@@ -63,6 +66,24 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         /// <summary>Skips to the next animation in the Showcase, if the Showcase is running.</summary>
         public void RequestShowcaseSkip() => _showcaseEffect?.RequestSkip();
+
+        /// <summary>Steps the Showcase forward or backward if it's currently running. Returns true if handled.</summary>
+        public bool TryStepShowcase(bool forward)
+        {
+            var active = _showcaseEffect;
+            if (active == null) return false;
+            active.RequestStep(forward);
+            return true;
+        }
+
+        /// <summary>Pauses or unpauses the Showcase if it's currently running. Returns true if handled.</summary>
+        public bool SetShowcasePaused(bool paused)
+        {
+            var active = _showcaseEffect;
+            if (active == null) return false;
+            active.SetPaused(paused);
+            return true;
+        }
 
         /// <summary>
         /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats

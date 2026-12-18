@@ -63,12 +63,44 @@ namespace TreeLightsWeb.Controllers
             return Json(await _nowPlaying.Stop());
         }
 
-        /// <summary>Skips to the next animation in the Showcase.</summary>
-        [HttpPost]
-        public IActionResult SkipShowcase()
+        /// <summary>Skips to the next animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
+        [AcceptVerbs("GET", "POST")]
+        public Task<IActionResult> SkipShowcase() => StepShowcase(forward: true);
+
+        /// <summary>Advances to the next animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
+        [AcceptVerbs("GET", "POST")]
+        public Task<IActionResult> NextShowcase() => StepShowcase(forward: true);
+
+        /// <summary>Goes back to the previous animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
+        [AcceptVerbs("GET", "POST")]
+        public Task<IActionResult> PreviousShowcase() => StepShowcase(forward: false);
+
+        /// <summary>Pauses the Showcase so it keeps playing the current animation with no timer.</summary>
+        [AcceptVerbs("GET", "POST")]
+        public IActionResult PauseShowcase()
         {
-            _treePatterns.RequestShowcaseSkip();
+            _treePatterns.SetShowcasePaused(true);
             return Json(_nowPlaying.State);
+        }
+
+        /// <summary>Unpauses the Showcase to re-introduce the timer.</summary>
+        [AcceptVerbs("GET", "POST")]
+        public IActionResult UnpauseShowcase()
+        {
+            _treePatterns.SetShowcasePaused(false);
+            return Json(_nowPlaying.State);
+        }
+
+        private async Task<IActionResult> StepShowcase(bool forward)
+        {
+            if (_treePatterns.TryStepShowcase(forward))
+            {
+                return Json(_nowPlaying.State);
+            }
+            var animation = TreePatterns.FindAnimation(nameof(Showcase))!;
+            var state = await _nowPlaying.Play(animation.Name, animation.Label,
+                (client, ct) => _treePatterns.Showcase(client, ct, startPaused: true, stepDirection: forward ? 1 : -1));
+            return Json(state);
         }
 
         /// <summary>What's playing on the tree.</summary>
