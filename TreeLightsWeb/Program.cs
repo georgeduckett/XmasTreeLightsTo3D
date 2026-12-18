@@ -56,7 +56,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFile();
+app.UseStaticFiles();
 
 app.UseRouting();
 
