@@ -19,7 +19,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly TreeSettingsService _settings;
         private readonly IWebHostEnvironment _environment;
         private readonly NowPlaying _nowPlaying;
-        private readonly SingletonDictionary<int, RGBValue> _previewChanges = [];
+        private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
         private ShowcaseEffect? _showcaseEffect;
 
