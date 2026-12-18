@@ -1,4 +1,5 @@
 using TreeLightsWeb.BackgroundTaskManagement;
+using TreeLightsWeb.BackgroundTaskManagement.Effects;
 using TreeLightsWeb.ImageCapture;
 using TreeLightsWeb.Settings;
 using WLEDClientWebHosting;
@@ -25,6 +26,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton(treeClient);
 builder.Services.AddSingleton<IWledClientTaskManager<WledTreeClient>, WledClientTaskManager<WledTreeClient>>();
 builder.Services.AddSingleton<TreePatterns>(); // Singleton so showcase state is shared
+builder.Services.AddSingleton<IShowcaseControl, TreePatterns>(); // Expose as IShowcaseControl
 builder.Services.AddSingleton<MusicLevels>(); // What the music page hears, for the music-reactive animation
 builder.Services.AddSingleton<TreeSettingsService>(); // The Configuration page's settings (orientation, palettes, showcase)
 builder.Services.AddSingleton<NowPlaying>(); // What's playing on the tree, for the home page
@@ -54,7 +56,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+app.UseStaticFile();
 
 app.UseRouting();
 
