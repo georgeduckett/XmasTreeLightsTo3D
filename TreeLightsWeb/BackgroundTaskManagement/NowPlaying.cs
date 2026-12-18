@@ -28,11 +28,11 @@ namespace TreeLightsWeb.BackgroundTaskManagement
     /// starts and finishes (it finishes when it's stopped or another starts), and the Showcase says which effect it's on.
     /// Anything that changes is sent to the home page.
     /// </summary>
-    public sealed class NowPlaying(IHubContext<NowPlayingHub> hub, IWledClientTaskManager<WledTreeClient> taskManager, TreePatterns treePatterns, ILogger<NowPlaying> logger)
+    public sealed class NowPlaying(IHubContext<NowPlayingHub> hub, IWledClientTaskManager<WledTreeClient> taskManager, IShowcaseControl showcaseControl, ILogger<NowPlaying> logger)
     {
         private readonly object _lock = new();
         private readonly SemaphoreSlim _sending = new(1, 1);
-        private readonly TreePatterns _treePatterns = treePatterns;
+        private readonly IShowcaseControl _showcaseControl = showcaseControl;
         private int _run;
         private string? _name, _label;
         private long _started;
@@ -78,7 +78,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         {
             if (_paused) return;
             lock (_lock) { _showcase = (_showcase?.Name == nameof(TreePatterns.Showcase)) ? null : _showcase; }
-            _treePatterns.RequestShowcaseSkip();
+            _showcaseControl.RequestShowcaseSkip();
             Send();
         }
 
@@ -88,7 +88,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         {
             if (_paused) return;
             lock (_lock) { _showcase = (_showcase?.Name == nameof(TreePatterns.Showcase)) ? null : _showcase; }
-            _treePatterns.RequestPrevious();
+            _showcaseControl.RequestPrevious();
             Send();
         }
 
