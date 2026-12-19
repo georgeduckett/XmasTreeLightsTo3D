@@ -36,6 +36,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private string? _name, _label;
         private long _started;
         private (string Name, string Label, long Started, double? Seconds, string? NextName, string? NextLabel, bool IsPaused)? _showcase;
+        private TaskCompletionSource? _showcaseReady;
 
         public NowPlayingState State
         {
@@ -61,11 +62,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <param name="label">What it's called on the home page, e.g. "Rotate Around Axis".</param>
         public async Task<NowPlayingState> Play(string name, string label, Func<WledTreeClient, CancellationToken, ValueTask> animation)
         {
-            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var isShowcase = name == nameof(TreePatterns.Showcase);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             await taskManager.QueueAnimation(async (client, cancellationToken) =>
             {
-                var run = Started(name, label);
-                started.TrySetResult();
+                var run = Started(name, label, isShowcase ? ready : null);
+                if (!isShowcase) ready.TrySetResult();
                 try
                 {
                     await animation(client, cancellationToken);
@@ -73,9 +75,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 finally
                 {
                     Finished(run);
+                    ready.TrySetResult();
                 }
             });
-            await Task.WhenAny(started.Task, Task.Delay(TimeSpan.FromSeconds(2)));
+            await Task.WhenAny(ready.Task, Task.Delay(TimeSpan.FromSeconds(2)));
             return State;
         }
 
@@ -95,11 +98,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>The Showcase is now showing the effect <paramref name="name"/>, for <paramref name="seconds"/> (or null until it finishes or while paused).</summary>
         public void ShowcaseShowing(string name, string label, double? seconds, string? nextName, string? nextLabel, bool isPaused = false)
         {
+            TaskCompletionSource? ready;
             lock (_lock)
             {
                 if (_name != nameof(TreePatterns.Showcase)) return;
                 _showcase = (name, label, Stopwatch.GetTimestamp(), seconds, nextName, nextLabel, isPaused);
+                ready = _showcaseReady;
+                _showcaseReady = null;
             }
+            ready?.TrySetResult();
             Send();
         }
 
@@ -108,26 +115,32 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             lock (_lock) return _run == run && _name != null;
         }
 
-        private int Started(string name, string label)
+        private int Started(string name, string label, TaskCompletionSource? showcaseReady)
         {
             int run;
+            TaskCompletionSource? previousReady;
             lock (_lock)
             {
                 run = ++_run;
-                (_name, _label, _started, _showcase) = (name, label, Stopwatch.GetTimestamp(), null);
+                previousReady = _showcaseReady;
+                (_name, _label, _started, _showcase, _showcaseReady) = (name, label, Stopwatch.GetTimestamp(), null, showcaseReady);
             }
+            previousReady?.TrySetResult();
             Send();
             return run;
         }
 
         private void Finished(int run)
         {
+            TaskCompletionSource? ready;
             lock (_lock)
             {
                 // (If another's started since, it's that that's playing)
                 if (run != _run) return;
-                (_name, _label, _showcase) = (null, null, null);
+                ready = _showcaseReady;
+                (_name, _label, _showcase, _showcaseReady) = (null, null, null, null);
             }
+            ready?.TrySetResult();
             Send();
         }
 
