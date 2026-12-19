@@ -6,7 +6,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// <summary>
     /// The tree is on fire, and the phone is a fire hose: point it at the tree and hold the on-screen button to spray water.
     /// Flames go out where the water hits, with a puff of white steam, leaving the lights dark and dripping; then the fire
-    /// creeps back in from the flames still burning nearby. Put the whole tree out and it flashes in celebration before
+    /// creeps back in from the flames still burning nearby. Put the whole tree out and it pulses softly in celebration before
     /// bursting back into flames for another go.
     /// With no phone connected it sweeps the hose over the tree by itself.
     /// Its colours: "Heart of the fire", "Flames" and "Flame tips" (as for Fire), "Water" (the spray, and the drips
@@ -19,17 +19,18 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         AnimationColours colours) : ITreeEffect
     {
         private const float TipsHeat = 0.42f, FlamesHeat = 0.9f;
-        private const float DouseRate = 7f;          // how quickly water puts a light out (per second)
-        private const float ReigniteRate = 0.55f;    // how quickly fire spreads back from burning neighbours (per second)
-        private const float SelfReignite = 0.04f;    // ...and comes back on its own
+        private const float DouseRate = 22f;         // how quickly water puts a light out (per second)
+        private const float ReigniteRate = 0.12f;    // how quickly fire spreads back from burning neighbours (per second)
+        private const float SelfReignite = 0.008f;   // ...and comes back on its own
         private const float CelebrateSeconds = 3f;
 
         private readonly PhoneTrigger _trigger = new(tree, motion, orientation, flickFires: false);
         private readonly float[] _doused = new float[tree.Count];   // 0 burning freely, 1 fully put out
         private readonly float[] _steam = new float[tree.Count];
         private readonly float[] _burning = new float[tree.Count];  // how much each light is burning, last frame
-        private readonly float _hoseRadius = MathF.Max(0.1f, tree.BaseRadius * 0.32f);
+        private readonly float _hoseRadius = MathF.Max(0.14f, tree.BaseRadius * 0.45f);
         private readonly Random _random = new();
+        private readonly SparkSystem _steamPuffs = new(tree, maxSparks: 500) { SparkRadius = MathF.Max(0.1f, tree.BaseRadius * 0.28f) };
 
         private Vector3 _dir;
         private bool _hasDirection;
@@ -72,7 +73,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 var py = ry - _dir.Y * along;
                 var pz = rz - _dir.Z * along;
                 var distance = MathF.Sqrt(px * px + py * py + pz * pz);
-                var hit = spraying && !celebrating ? 1f - SmoothStep(_hoseRadius * 0.4f, _hoseRadius, distance) : 0f;
+                var hit = spraying && !celebrating ? 1f - SmoothStep(_hoseRadius * 0.6f, _hoseRadius, distance) : 0f;
 
                 var doused = _doused[i];
                 var steam = _steam[i] * steamDecay;
@@ -81,7 +82,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     // Putting out flames that were burning makes steam
                     var before = doused;
                     doused += (1f - doused) * douse * hit;
-                    steam = MathF.Min(1f, steam + (doused - before) * 3f * _burning[i]);
+                    var putOut = (doused - before) * _burning[i];
+                    steam = MathF.Min(1f, steam + putOut * 3f);
+                    // Puffs of steam rising off it
+                    if (_random.NextSingle() < putOut * 6f) Puff(i, steamColour);
                 }
                 else if (!celebrating)
                 {
@@ -89,7 +93,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     var nearby = 0f;
                     foreach (var j in neighbours[i]) nearby += _burning[j];
                     nearby /= neighbours[i].Length == 0 ? 1 : neighbours[i].Length;
-                    doused -= dt * (SelfReignite + ReigniteRate * nearby * nearby * 2f);
+                    // (only once most of the light's neighbours are burning strongly does it catch quickly)
+                    doused -= dt * (SelfReignite + ReigniteRate * nearby * nearby * nearby * 3f);
                     if (doused < 0f) doused = 0f;
                 }
                 _doused[i] = doused;
@@ -97,7 +102,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
                 // The fire, as in Fire but reaching right up the tree, held down by however put out the light is
                 var heat = 1.2f - tree.Height[i] * 0.95f + (Fbm(tree.X[i] * 2.2f, tree.Y[i] * 2.2f, tree.Z[i] * 1.7f - t * 1.9f) - 0.5f) * 1.3f;
-                var k = Clamp01(heat) * (1f - doused);
+                var k = Clamp01(heat) * (1f - SmoothStep(0.15f, 0.7f, doused));
                 if (k < 0.12f && doused < 0.5f) k = 0.12f + 0.05f * Fbm(tree.X[i] * 4f, tree.Y[i] * 4f, t * 3f); // embers glow everywhere
                 _burning[i] = k;
                 totalBurning += k;
@@ -115,19 +120,35 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
                 if (celebrating)
                 {
-                    // Sparkling in water colours
+                    // Two soft pulses of water colour
                     var age = t - _celebrateStart;
-                    var twinkle = Fract(MathF.Sin(i * 12.9898f + MathF.Floor(age * 12f) * 78.233f) * 43758.5453f);
-                    colour = Rgb.Lerp(water, Rgb.White, twinkle) * (twinkle > 0.6f ? 1f : 0.25f) * MathF.Min(1f, (CelebrateSeconds - age) * 2f);
+                    colour = water * (0.5f * MathF.Pow(MathF.Sin(age / CelebrateSeconds * 2f * MathF.PI), 2f));
                 }
 
                 frame.Set(i, colour);
             }
 
+            _steamPuffs.Simulate(dt);
+            _steamPuffs.Draw(frame);
+
             if (!celebrating && totalBurning < tree.Count * 0.02f)
             {
                 _celebrateStart = t;
             }
+        }
+
+        /// <summary>A puff of steam rising from light <paramref name="i"/>.</summary>
+        private void Puff(int i, Rgb colour)
+        {
+            _steamPuffs.Add(new SparkSystem.Spark
+            {
+                Position = tree.Coordinates[i],
+                Velocity = new System.Numerics.Vector3((_random.NextSingle() - 0.5f) * 0.3f, (_random.NextSingle() - 0.5f) * 0.3f, 0.5f + 0.4f * _random.NextSingle()),
+                Gravity = -0.3f,
+                Drag = 1.2f,
+                Life = 0.8f + 0.6f * _random.NextSingle(),
+                Colour = colour,
+            });
         }
 
         /// <summary>For the demo: sweep the hose from side to side, working up the tree and back down.</summary>

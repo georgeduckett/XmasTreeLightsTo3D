@@ -19,8 +19,12 @@
     @if (Model.Preview == "game")
     {
         <div id="gamePanel" class="mx-auto my-3 p-3 border rounded-3" style="max-width:320px" hidden>
-            <div class="display-4 fw-bold" id="gameScore">0</div>
-            <div class="small text-muted">Best: <span id="gameBest">0</span> &nbsp;·&nbsp; <span id="gameTime"></span></div>
+            <div class="display-3 fw-bold font-monospace" id="gameTime">0:45</div>
+            <div class="progress my-2" style="height:8px">
+                <div id="gameTimeBar" class="progress-bar bg-success" style="width:100%"></div>
+            </div>
+            <div class="fs-4">Score: <strong id="gameScore">0</strong></div>
+            <div class="small text-muted">Best: <span id="gameBest">0</span></div>
             <div class="fw-semibold mt-2" id="gameMessage">&nbsp;</div>
         </div>
     }

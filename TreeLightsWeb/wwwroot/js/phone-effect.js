@@ -60,23 +60,49 @@
 
     // For a game: shows the score from the tree a few times a second
     const gamePanel = document.getElementById('gamePanel');
+    const roundSeconds = 45;
     let gameTimer = null;
+    let clockTimer = null;
+    let lastGame = null;
+    let lastGameAt = 0;
     const showGame = async () => {
         try {
-            const game = await sensor.connection.invoke('GetPhoneGame');
-            document.getElementById('gameScore').textContent = game.score;
-            document.getElementById('gameBest').textContent = game.best;
-            document.getElementById('gameTime').textContent =
-                game.state === 'countdown' ? 'Get ready…' : game.state === 'over' ? 'Game over' : `${Math.ceil(game.secondsLeft)}s left`;
+            lastGame = await sensor.connection.invoke('GetPhoneGame');
+            lastGameAt = performance.now();
+            document.getElementById('gameScore').textContent = lastGame.score;
+            document.getElementById('gameBest').textContent = lastGame.best;
             document.getElementById('gameMessage').textContent =
-                game.state === 'over' ? `${game.message} Tap Fire to play again.` : game.message;
+                lastGame.state === 'over' ? `${lastGame.message} Tap Fire to play again.` : lastGame.message;
+            showClock();
         } catch { /* (try again next time) */ }
+    };
+    // The countdown to the end of the round, ticking smoothly between updates from the tree
+    const showClock = () => {
+        if (!lastGame) return;
+        const timeEl = document.getElementById('gameTime');
+        const bar = document.getElementById('gameTimeBar');
+        let left = lastGame.secondsLeft;
+        if (lastGame.state === 'playing') left = Math.max(0, left - (performance.now() - lastGameAt) / 1000);
+        if (lastGame.state === 'countdown') {
+            timeEl.textContent = 'Ready…';
+        } else if (lastGame.state === 'over') {
+            timeEl.textContent = 'Time!';
+        } else {
+            const whole = Math.ceil(left);
+            timeEl.textContent = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+        }
+        const fraction = lastGame.state === 'countdown' ? 1 : left / roundSeconds;
+        bar.style.width = `${(fraction * 100).toFixed(1)}%`;
+        bar.className = 'progress-bar ' + (left <= 5 ? 'bg-danger' : left <= 15 ? 'bg-warning' : 'bg-success');
+        timeEl.classList.toggle('text-danger', lastGame.state === 'playing' && left <= 5);
     };
     const watchGame = running => {
         if (!gamePanel) return;
         gamePanel.hidden = !running;
         clearInterval(gameTimer);
+        clearInterval(clockTimer);
         gameTimer = running ? setInterval(showGame, 250) : null;
+        clockTimer = running ? setInterval(showClock, 100) : null;
     };
 
     const sensor = new PhoneMotionSensor({

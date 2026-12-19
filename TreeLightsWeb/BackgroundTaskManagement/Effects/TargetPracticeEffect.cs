@@ -7,7 +7,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// A shooting game: glowing targets pop up on the front of the tree, and you point the phone and tap the on-screen button
     /// (or flick the phone) to blast them before they fade away. A small crosshair shows where you're pointing. Quick hits
     /// score more, and hits in a row build a combo; misses break it. Targets come faster as the round goes on. After a
-    /// countdown (the tree pulses three times) a round lasts <see cref="RoundSeconds"/> seconds; then the tree sparkles and
+    /// countdown (the tree pulses three times) a round lasts <see cref="RoundSeconds"/> seconds; then the tree pulses softly twice and
     /// a tap starts another. The phone's page shows the score, time left and best score (see <see cref="PhoneGameStatus"/>).
     /// With no phone connected it plays itself.
     /// Its colours: "Targets" (the palette's colours, or the one colour they've been given), "Crosshair" and "Miss".
@@ -203,12 +203,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
             else if (_state == State.Over)
             {
-                // Sparkling in the targets' colours
-                for (var i = 0; i < tree.Count; i++)
-                {
-                    var twinkle = Fract(MathF.Sin(i * 12.9898f + MathF.Floor(t * 10f) * 78.233f) * 43758.5453f);
-                    if (twinkle > 0.85f) frame.Set(i, colours.Through("Targets", Fract(i * 0.618f)) * MathF.Min(1f, age));
-                }
+                // Two soft pulses of one colour, then dark until the next round
+                var level = age < 2f ? 0.45f * MathF.Pow(MathF.Sin(age * MathF.PI), 2f) : 0f;
+                var colour = colours.Through("Targets", 0f);
+                for (var i = 0; i < tree.Count; i++) frame.Set(i, colour * level);
             }
 
             foreach (var target in _targets)

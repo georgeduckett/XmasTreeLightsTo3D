@@ -5,9 +5,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
     /// <summary>
     /// Call down lightning where you point: static crackles round the spot the phone is pointing at on the tree. Tap the
-    /// on-screen button (or flick the phone) and a bolt forks down from the top of the tree to that spot, flashing the whole
-    /// tree and throwing sparks where it hits. Hold the button to build up charge (the crackling grows) and let go for a
-    /// bigger strike: more branches, a thicker bolt, more flashes and a longer afterglow.
+    /// on-screen button (or flick the phone) and a bolt forks down from the top of the tree to that spot, flashing like the
+    /// Lightning animation's, with a few sparks where it hits. Hold the button to build up charge (the crackling grows) and
+    /// let go for a bigger strike: more branches, a thicker bolt and a slower fade.
     /// With no phone connected it strikes the tree by itself.
     /// Its colours: "Bolt" (the bolt and the flash) and "Impact" (the sparks where it hits).
     /// </summary>
@@ -20,7 +20,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private readonly PhoneTrigger _trigger = new(tree, motion, orientation, chargeSeconds: 1.5f);
         private readonly SparkSystem _sparks = new(tree);
         private readonly float[] _bolt = new float[tree.Count];      // how strongly each light is part of the latest bolt
-        private readonly float[] _afterglow = new float[tree.Count];
         private readonly float[] _static = new float[tree.Count];
         private readonly Random _random = new();
         private readonly float _staticRadius = MathF.Max(0.12f, tree.BaseRadius * 0.35f);
@@ -42,22 +41,24 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 Strike(aim, fire);
                 _strikeTime = t;
                 _strikePower = fire;
-                _sparks.Burst(aim, impact, Rgb.Lerp(impact, Rgb.White, 0.6f), fire * 0.7f, 0.8f);
+                // A few sparks where it hits
+                for (var n = 0; n < 12 + (int)(fire * 30f); n++)
+                {
+                    _sparks.Add(new SparkSystem.Spark
+                    {
+                        Position = aim,
+                        Velocity = _sparks.RandomUnit() * (0.3f + 0.5f * _sparks.Random.NextSingle()),
+                        Life = 0.3f + 0.4f * _sparks.Random.NextSingle(),
+                        Colour = impact,
+                    });
+                }
             }
 
-            // The flash: the bolt flickers (more re-strikes for a bigger one), lighting the whole tree dimly with it
+            // The flash, as the Lightning animation's: a strike, a flicker and a second strike, then fading away
+            // (a little slower for a bigger strike)
             var age = t - _strikeTime;
-            var restrikes = 1 + (int)(_strikePower * 3f);
-            var flicker = 0f;
-            for (var n = 0; n < restrikes; n++)
-            {
-                var start = n * 0.13f;
-                var a = age - start;
-                if (a >= 0f && a < 0.07f) flicker = MathF.Max(flicker, n == 0 ? 1f : 0.8f);
-            }
-            var fade = MathF.Exp(-MathF.Max(0f, age - restrikes * 0.13f) * (4.5f - 2.5f * _strikePower));
-            var boltLevel = MathF.Max(flicker, age < restrikes * 0.13f ? 0.3f : fade);
-            var treeFlash = flicker * (0.15f + 0.25f * _strikePower);
+            var boltLevel = age < 0.07f ? 1f : age < 0.14f ? 0.25f : age < 0.2f ? 0.9f
+                          : MathF.Exp(-(age - 0.2f) * (3.5f - 1.5f * _strikePower));
 
             // Static crackling round the aim point, growing as it charges
             var crackleChance = dt * (2f + 20f * charge);
@@ -67,24 +68,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             _sparks.Simulate(dt);
             frame.Clear();
-            var afterglowDecay = MathF.Exp(-dt * (1.5f - _strikePower));
             for (var i = 0; i < tree.Count; i++)
             {
-                var bolt = _bolt[i] * boltLevel;
-                _afterglow[i] = MathF.Max(_afterglow[i] * afterglowDecay, _bolt[i] * flicker * 0.5f);
-
                 var crackle = _static[i] * staticDecay;
                 if (tree.DistanceSquared(i, aim.X, aim.Y, aim.Z) < staticRadiusSq && _random.NextSingle() < crackleChance)
                 {
                     crackle = 0.5f + 0.5f * _random.NextSingle();
                 }
                 _static[i] = crackle;
-
-                var colour = boltColour * (bolt + treeFlash + crackle * (0.5f + 0.5f * charge));
-                // A purple-ish afterglow where the bolt went
-                colour += Rgb.Lerp(boltColour, new Rgb(0.5f, 0.1f, 1f), 0.6f) * (_afterglow[i] * 0.6f);
-                if (bolt > 0.8f) colour = Rgb.Lerp(colour, Rgb.White, 0.5f);
-                frame.Set(i, colour);
+                frame.Set(i, boltColour * (_bolt[i] * boltLevel + crackle * (0.5f + 0.5f * charge)));
             }
             _sparks.Draw(frame);
         }
