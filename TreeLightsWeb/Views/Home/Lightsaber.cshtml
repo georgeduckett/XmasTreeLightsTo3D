@@ -1,0 +1,40 @@
+@{
+    ViewData["Title"] = "Lightsaber";
+}
+
+<div class="text-center">
+    <h1 class="display-6">Lightsaber</h1>
+    <p>
+        Stand facing the tree and point the top of your phone at it like a lightsaber hilt.
+        Wave it to slice a glowing cut through the tree. Tap <strong>Recenter</strong> while aiming straight at the tree to align the blade.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 my-3">
+        <button type="button" id="startBtn" class="btn btn-dark">Start</button>
+        <button type="button" id="recenterBtn" class="btn btn-outline-primary" disabled>Recenter</button>
+        <button type="button" id="stopBtn" class="btn btn-outline-dark" disabled>Stop</button>
+    </div>
+
+    <div class="mx-auto my-4 d-flex justify-content-center align-items-center" style="height:220px;perspective:500px">
+        <div id="saberPreview" class="d-flex flex-column align-items-center" style="transform-origin:center 85%;transition:transform 50ms linear">
+            <div id="saberBlade"
+                 style="width:12px;height:140px;border-radius:6px 6px 2px 2px;background:linear-gradient(90deg,#00c8ff 0%,#ffffff 50%,#00c8ff 100%);box-shadow:0 0 12px #00c8ff,0 0 24px rgba(255,69,0,0.45);transition:box-shadow 80ms linear">
+            </div>
+            <div class="border border-dark rounded-bottom"
+                 style="width:20px;height:52px;background:repeating-linear-gradient(180deg,#222 0px,#222 6px,#6c757d 6px,#6c757d 10px)">
+            </div>
+        </div>
+    </div>
+
+    <div class="mx-auto my-2 small text-muted font-monospace" style="max-width:420px">
+        <span id="saberReadout">Yaw: 0° &nbsp; Pitch: 0° &nbsp; Roll: 0° &nbsp; Swing: 0.0 g</span>
+    </div>
+
+    <p id="status" class="text-muted small my-3">Tap Start to ignite the lightsaber on this phone.</p>
+    <p><a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/phone-motion.js" asp-append-version="true"></script>
+    <script src="~/js/lightsaber.js" asp-append-version="true"></script>
+}

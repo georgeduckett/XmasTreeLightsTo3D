@@ -44,13 +44,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private static readonly ColourScheme MusicColours = new(nameof(MusicReactive), "Music",
             [ThroughPalette("Liquid"), ThroughPalette("Ripples", p => Rgb.Lerp(p[1], Rgb.White, 0.3f)), Fixed("Foam", "#E6F2FF"), Fixed("Sparkles", "#FFFFFF")]);
         private static readonly ColourScheme TiltPlaneColours = new(nameof(TiltPlane), "Tilt Plane", Halves());
+        private static readonly ColourScheme LightsaberColours = new(nameof(Lightsaber), "Lightsaber",
+            [Fixed("Blade", "#00C8FF"), Fixed("Hot edge", "#FF4500")]);
 
         /// <summary>The animations that can be given their own colours, in the order the Configuration page lists them.</summary>
         public static IReadOnlyList<ColourScheme> ColourSchemes { get; } =
         [
             RotateAroundAxisColours, RotateDynamicColours, BallsColours, SnakeColours, LighthouseColours, FireColours,
             SpinningCubeColours, LightningColours, SnowfallColours, OrbitingSunColours, SloshingLiquidColours, FairiesColours,
-            FireworksColours, LavaLampColours, ScrollingTextColours, MusicColours, TiltPlaneColours,
+            FireworksColours, LavaLampColours, ScrollingTextColours, MusicColours, TiltPlaneColours, LightsaberColours,
         ];
 
         public static ColourScheme? FindColourScheme(string? name) =>
@@ -76,6 +78,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(ScrollingText) => (client, cancellationToken) => ScrollingText(client, cancellationToken, null),
             nameof(MusicReactive) => MusicReactive,
             nameof(TiltPlane) => TiltPlane,
+            nameof(Lightsaber) => Lightsaber,
             _ => null,
         };
     }

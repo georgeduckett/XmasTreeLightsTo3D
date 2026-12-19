@@ -235,6 +235,19 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
+        /// <summary>The page that uses the phone's 3D tracking and accelerometer as a lightsaber slicing through the tree.</summary>
+        public IActionResult Lightsaber()
+        {
+            return View();
+        }
+
+        /// <summary>Starts the Lightsaber animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartLightsaber()
+        {
+            await _nowPlaying.Play(nameof(Lightsaber), "Lightsaber", _treePatterns.Lightsaber);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

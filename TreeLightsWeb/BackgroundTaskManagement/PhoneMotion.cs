@@ -147,6 +147,67 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 return null;
             }
 
+            return ToWorldVector(nRight, nTowards, nUp, orientation);
+        }
+
+        /// <summary>
+        /// The unit direction pointing out of the top edge of the phone (device +Y axis), expressed in 3D tree coordinates
+        /// relative to the viewer standing at <paramref name="orientation"/>.
+        /// Uses the full W3C device orientation angles (alpha, beta, gamma) when available;
+        /// falls back to the accelerometer gravity vector otherwise.
+        /// </summary>
+        public Vector3? PhoneTopDirection(TreeOrientation orientation)
+        {
+            float dRight, dTowards, dUp;
+
+            if (Alpha is float alphaDeg && Beta is float betaDeg && Gamma is float gammaDeg &&
+                float.IsFinite(alphaDeg) && float.IsFinite(betaDeg) && float.IsFinite(gammaDeg))
+            {
+                // W3C DeviceOrientation intrinsic Z-X'-Y'' rotation: R = Rz(alpha) * Rx(beta) * Ry(gamma).
+                // The top edge of the phone is R * (0, 1, 0) in viewer-relative ENU frame (+X = right, -Y = towards viewer, +Z = up).
+                const float degToRad = MathF.PI / 180f;
+                var a = alphaDeg * degToRad;
+                var b = betaDeg * degToRad;
+
+                var (sa, ca) = MathF.SinCos(a);
+                var (sb, cb) = MathF.SinCos(b);
+
+                dRight = -sa * cb;
+                dTowards = -(ca * cb);
+                dUp = sb;
+            }
+            else if (TryGetUpVector(out var u))
+            {
+                // Accelerometer-only fallback: map pitch/tilt of the phone's top edge without yaw.
+                dRight = -u.X;
+                dTowards = -MathF.Sqrt(MathF.Max(0f, 1f - u.X * u.X - u.Y * u.Y));
+                dUp = u.Y;
+            }
+            else
+            {
+                return null;
+            }
+
+            return ToWorldVector(dRight, dTowards, dUp, orientation);
+        }
+
+        /// <summary>
+        /// Magnitude of dynamic acceleration (in m/s²) after subtracting Earth's gravity (9.81 m/s²).
+        /// Useful for detecting how fast or hard the user is swinging the phone.
+        /// </summary>
+        public float LinearAccelerationMagnitude()
+        {
+            var raw = new Vector3(AccelX, AccelY, AccelZ);
+            var length = raw.Length();
+            if (!float.IsFinite(length) || length < 0.5f)
+            {
+                return 0f;
+            }
+            return MathF.Abs(length - 9.81f);
+        }
+
+        private static Vector3? ToWorldVector(float nRight, float nTowards, float nUp, TreeOrientation orientation)
+        {
             var viewer = (-90 + orientation.FrontDirection) * MathF.PI / 180f;
             float towardsX = MathF.Cos(viewer), towardsY = MathF.Sin(viewer);
             float rightX = -towardsY, rightY = towardsX;

@@ -115,6 +115,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 tree => new AccelerometerPlaneEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(TiltPlaneColours)),
                 nameof(TiltPlane));
 
+        /// <summary>Uses the phone's 3D tracking and accelerometer like a lightsaber slicing glowing cuts through the tree.</summary>
+        public ValueTask Lightsaber(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new LightsaberEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(LightsaberColours)),
+                nameof(Lightsaber));
+
         /// <summary>
         /// For the Configuration page: shows which side is set as the front, following the slider as it's moved, so it can
         /// be turned to face the room.

@@ -38,6 +38,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(MusicReactive), "Music", "Lights that move to music played or heard on the music page.", MusicGroup, "Music"),
             new(nameof(Six), "Six", "A light show timed to the video on its page.", MusicGroup, "Six"),
             new(nameof(TiltPlane), "Tilt Plane", "Two colours split by a plane that matches your phone's tilt.", PhoneGroup, "TiltPlane"),
+            new(nameof(Lightsaber), "Lightsaber", "Wave your phone like a lightsaber to slice a glowing cut through the tree.", PhoneGroup, "Lightsaber"),
             new(nameof(RotateAroundAxis), "Rotate Around Axis", "The tree split into two colours by a turning plane.", ClassicsGroup),
             new(nameof(RotateDynamic), "Rotate Dynamic", "Two colours split by a plane that tilts as it turns.", ClassicsGroup),
             new(nameof(Balls), "Balls", "Three coloured balls bouncing around inside the tree.", ClassicsGroup),
@@ -74,6 +75,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 nameof(Showcase) or nameof(Six) => null,
                 nameof(MusicReactive) => MusicReactive,
                 nameof(TiltPlane) => TiltPlane,
+                nameof(Lightsaber) => Lightsaber,
                 var found when found != null => AnimationNamed(found),
                 _ => null,
             };
