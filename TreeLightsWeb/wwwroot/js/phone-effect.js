@@ -35,14 +35,48 @@
             readout.textContent = `Twist: ${r.gamma.toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
         },
         // How charged the spell is
-        wand(r) {
-            const charge = held ? Math.min(1, (performance.now() - heldSince) / 1400) : 0;
-            actionLabel.textContent = held ? `${Math.round(charge * 100)}%` : baseLabel;
-            const colour = `rgba(185, 140, 255, ${(0.4 + 0.6 * charge).toFixed(2)})`;
-            actionBtn.style.setProperty('--glow', colour);
-            actionBtn.style.boxShadow = held ? `0 0 ${(10 + 40 * charge).toFixed(0)}px ${(4 + 16 * charge).toFixed(0)}px ${colour}` : '';
-            readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`;
+        wand: r => showCharge(r, '185, 140, 255', 1400),
+        rocket: r => showCharge(r, '255, 140, 40', 1200),
+        lightning: r => showCharge(r, '150, 170, 255', 1500),
+        game: r => { readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`; },
+        // Water spraying while held
+        hose(r) {
+            actionBtn.style.setProperty('--glow', 'rgba(30, 144, 255, 0.9)');
+            actionBtn.style.background = held
+                ? 'radial-gradient(circle at 35% 30%, #ffffff 0%, #1e90ff 60%)'
+                : 'radial-gradient(circle at 35% 30%, #ffffff 0%, #ced4da 70%)';
         },
+    };
+
+    // Shows how charged the button is (held for chargeMs is fully charged) as a growing glow and a percentage
+    function showCharge(r, rgb, chargeMs) {
+        const charge = held ? Math.min(1, (performance.now() - heldSince) / chargeMs) : 0;
+        actionLabel.textContent = held ? `${Math.round(charge * 100)}%` : baseLabel;
+        const colour = `rgba(${rgb}, ${(0.4 + 0.6 * charge).toFixed(2)})`;
+        actionBtn.style.setProperty('--glow', colour);
+        actionBtn.style.boxShadow = held ? `0 0 ${(10 + 40 * charge).toFixed(0)}px ${(4 + 16 * charge).toFixed(0)}px ${colour}` : '';
+        readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`;
+    }
+
+    // For a game: shows the score from the tree a few times a second
+    const gamePanel = document.getElementById('gamePanel');
+    let gameTimer = null;
+    const showGame = async () => {
+        try {
+            const game = await sensor.connection.invoke('GetPhoneGame');
+            document.getElementById('gameScore').textContent = game.score;
+            document.getElementById('gameBest').textContent = game.best;
+            document.getElementById('gameTime').textContent =
+                game.state === 'countdown' ? 'Get ready…' : game.state === 'over' ? 'Game over' : `${Math.ceil(game.secondsLeft)}s left`;
+            document.getElementById('gameMessage').textContent =
+                game.state === 'over' ? `${game.message} Tap Fire to play again.` : game.message;
+        } catch { /* (try again next time) */ }
+    };
+    const watchGame = running => {
+        if (!gamePanel) return;
+        gamePanel.hidden = !running;
+        clearInterval(gameTimer);
+        gameTimer = running ? setInterval(showGame, 250) : null;
     };
 
     const sensor = new PhoneMotionSensor({
@@ -66,6 +100,7 @@
         stopBtn.disabled = !running;
         actionBtn.disabled = !running;
         if (recenterBtn) recenterBtn.disabled = !running;
+        watchGame(running);
     };
 
     startBtn.addEventListener('click', async () => {

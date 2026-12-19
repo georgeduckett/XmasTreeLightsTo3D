@@ -23,6 +23,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>A phone control page calls this when its on-screen button is pressed or let go.</summary>
         public void SetPhoneButton(bool down) => phoneMotion.SetButton(Context.ConnectionId, down);
 
+        /// <summary>The phone page for a game (Target Practice) calls this a few times a second to show the score.</summary>
+        public PhoneGameSnapshot GetPhoneGame() => phoneMotion.Game.Read();
+
         public override Task OnDisconnectedAsync(Exception? exception)
         {
             phoneMotion.Release(Context.ConnectionId);

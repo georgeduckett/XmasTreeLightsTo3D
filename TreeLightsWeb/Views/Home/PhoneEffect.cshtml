@@ -16,6 +16,15 @@
         <button type="button" id="stopBtn" class="btn btn-outline-dark" disabled>Stop</button>
     </div>
 
+    @if (Model.Preview == "game")
+    {
+        <div id="gamePanel" class="mx-auto my-3 p-3 border rounded-3" style="max-width:320px" hidden>
+            <div class="display-4 fw-bold" id="gameScore">0</div>
+            <div class="small text-muted">Best: <span id="gameBest">0</span> &nbsp;·&nbsp; <span id="gameTime"></span></div>
+            <div class="fw-semibold mt-2" id="gameMessage">&nbsp;</div>
+        </div>
+    }
+
     <div class="my-4 d-flex justify-content-center">
         <button type="button" id="actionBtn" class="phone-action-btn" disabled aria-label="@Model.ButtonHint">
             <span id="actionLabel">@Model.ButtonLabel</span>

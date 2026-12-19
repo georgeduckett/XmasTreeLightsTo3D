@@ -274,6 +274,58 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
+        /// <summary>The page for Firefighter, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult Firefighter()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(Firefighter)));
+        }
+
+        /// <summary>Starts the Firefighter animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartFirefighter()
+        {
+            await _nowPlaying.Play(nameof(Firefighter), "Firefighter", _treePatterns.Firefighter);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Rocket Launcher, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult RocketLauncher()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(RocketLauncher)));
+        }
+
+        /// <summary>Starts the Rocket Launcher animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartRocketLauncher()
+        {
+            await _nowPlaying.Play(nameof(RocketLauncher), "Rocket Launcher", _treePatterns.RocketLauncher);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Lightning Strike, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult LightningStrike()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(LightningStrike)));
+        }
+
+        /// <summary>Starts the Lightning Strike animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartLightningStrike()
+        {
+            await _nowPlaying.Play(nameof(LightningStrike), "Lightning Strike", _treePatterns.LightningStrike);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Target Practice, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult TargetPractice()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(TargetPractice)));
+        }
+
+        /// <summary>Starts the Target Practice animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartTargetPractice()
+        {
+            await _nowPlaying.Play(nameof(TargetPractice), "Target Practice", _treePatterns.TargetPractice);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

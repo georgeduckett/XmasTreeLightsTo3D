@@ -21,6 +21,26 @@ namespace TreeLightsWeb.Models
                 "Hold the button to charge a spell and let go to fire it. The longer you charge, the bigger the burst. A quick tap or " +
                 "a sharp flick of the phone fires a small one.",
                 "Charge", "Hold to charge, let go to fire", Pointing: true, Preview: "wand"),
+            "Firefighter" => new(name, "Firefighter",
+                "The tree's on fire! Stand in front of it and point the top of your phone at it like a fire hose. Hold the button " +
+                "to spray water: the flames go out where it hits, but they creep back from the fire still burning nearby. Put the " +
+                "whole tree out to win, and it'll light up again for another go.",
+                "Spray", "Hold to spray water", Pointing: true, Preview: "hose"),
+            "RocketLauncher" => new(name, "Rocket Launcher",
+                "Stand in front of the tree and point the top of your phone at it: a small marker shows where you're aiming. Tap the " +
+                "button (or flick the phone) to launch a rocket from the bottom of the tree that bursts where you're aiming. Hold the " +
+                "button to load a bigger shell and let go to launch it.",
+                "Launch", "Tap to launch, hold for a bigger one", Pointing: true, Preview: "rocket"),
+            "LightningStrike" => new(name, "Lightning Strike",
+                "Stand in front of the tree and point the top of your phone at it: static crackles where you're aiming. Tap the " +
+                "button (or flick the phone) to call down a bolt of lightning from the top of the tree to that spot. Hold the button " +
+                "to build up charge and let go for a bigger strike.",
+                "Strike", "Tap to strike, hold to charge", Pointing: true, Preview: "lightning"),
+            "TargetPractice" => new(name, "Target Practice",
+                "Targets pop up on the front of the tree. Point the top of your phone at one (a small crosshair shows where you're " +
+                "aiming) and tap the button, or flick the phone, to blast it before it fades. Quick hits score more, and hits in a " +
+                "row build a combo. Each round lasts 45 seconds; tap again to play another.",
+                "Fire", "Tap to fire", Pointing: true, Preview: "game"),
             _ => throw new ArgumentException($"There's no phone page for {name}", nameof(name)),
         };
     }

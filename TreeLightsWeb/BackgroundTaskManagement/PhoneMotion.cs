@@ -14,6 +14,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         private readonly object _lock = new();
         private string? _ownerConnectionId;
+
+        /// <summary>The score of the game being played with the phone (if any), for the phone's page to show.</summary>
+        public PhoneGameStatus Game { get; } = new();
+
         private float _accelX, _accelY, _accelZ;
         private float? _alpha, _beta, _gamma;
         private long _updated = long.MinValue / 2;
