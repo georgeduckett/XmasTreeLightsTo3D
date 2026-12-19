@@ -43,23 +43,6 @@
             actionBtn.style.boxShadow = held ? `0 0 ${(10 + 40 * charge).toFixed(0)}px ${(4 + 16 * charge).toFixed(0)}px ${colour}` : '';
             readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`;
         },
-        // Which way is down for the snow
-        globe(r) {
-            const mag = Math.hypot(r.x, r.y, r.z);
-            if (mag < 0.5) return;
-            const side = Math.atan2(-r.x, r.y) * 180 / Math.PI;
-            const forward = Math.atan2(r.z, r.y) * 180 / Math.PI;
-            readout.textContent = `Tilt: ${side.toFixed(0)}°   Lean: ${forward.toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
-            actionBtn.style.setProperty('--glow', 'rgba(200, 220, 255, 0.9)');
-        },
-        // The stripes turning with the phone while it's grabbed
-        spin(r) {
-            if (r.alpha === null) return;
-            actionBtn.style.background =
-                `conic-gradient(from ${(-r.alpha).toFixed(1)}deg, #d93025 0 45deg, #fff 45deg 90deg, #1e8e3e 90deg 135deg, #fff 135deg 180deg, #d93025 180deg 225deg, #fff 225deg 270deg, #1e8e3e 270deg 315deg, #fff 315deg 360deg)`;
-            actionBtn.style.setProperty('--glow', 'rgba(255, 215, 0, 0.8)');
-            readout.textContent = `Turn: ${r.alpha.toFixed(0)}°   Tip: ${(r.beta ?? 0).toFixed(0)}°`;
-        },
     };
 
     const sensor = new PhoneMotionSensor({

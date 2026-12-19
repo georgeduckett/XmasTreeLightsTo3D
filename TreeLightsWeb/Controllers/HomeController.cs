@@ -274,32 +274,6 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
-        /// <summary>The page for Snow Globe, controlled by the phone's motion and its on-screen button.</summary>
-        public IActionResult SnowGlobe()
-        {
-            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(SnowGlobe)));
-        }
-
-        /// <summary>Starts the Snow Globe animation on the tree (controlled by the phone sending readings over SignalR).</summary>
-        public async Task<IActionResult> StartSnowGlobe()
-        {
-            await _nowPlaying.Play(nameof(SnowGlobe), "Snow Globe", _treePatterns.SnowGlobe);
-            return StatusCode(StatusCodes.Status200OK);
-        }
-
-        /// <summary>The page for Spin the Tree, controlled by the phone's motion and its on-screen button.</summary>
-        public IActionResult SpinTheTree()
-        {
-            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(SpinTheTree)));
-        }
-
-        /// <summary>Starts the Spin the Tree animation on the tree (controlled by the phone sending readings over SignalR).</summary>
-        public async Task<IActionResult> StartSpinTheTree()
-        {
-            await _nowPlaying.Play(nameof(SpinTheTree), "Spin the Tree", _treePatterns.SpinTheTree);
-            return StatusCode(StatusCodes.Status200OK);
-        }
-
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

@@ -49,9 +49,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private static readonly ColourScheme SprayPaintColours = new(nameof(SprayPaint), "Spray Paint", [Fixed("Cursor", "#FFFFFF")]);
         private static readonly ColourScheme MagicWandColours = new(nameof(MagicWand), "Magic Wand",
             [Fixed("Wand", "#B98CFF"), ThroughPalette("Bursts"), Fixed("Glitter", "#FFD27F")]);
-        private static readonly ColourScheme SnowGlobeColours = new(nameof(SnowGlobe), "Snow Globe",
-            [Fixed("Snow", "#E6EEFF"), ThroughPalette("Glitter"), Fixed("Water", "#020A1C")]);
-        private static readonly ColourScheme SpinTheTreeColours = new(nameof(SpinTheTree), "Spin the Tree", [ThroughPalette("Stripes")]);
 
         /// <summary>The animations that can be given their own colours, in the order the Configuration page lists them.</summary>
         public static IReadOnlyList<ColourScheme> ColourSchemes { get; } =
@@ -59,7 +56,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             RotateAroundAxisColours, RotateDynamicColours, BallsColours, SnakeColours, LighthouseColours, FireColours,
             SpinningCubeColours, LightningColours, SnowfallColours, OrbitingSunColours, SloshingLiquidColours, FairiesColours,
             FireworksColours, LavaLampColours, ScrollingTextColours, MusicColours, TiltPlaneColours, LightsaberColours,
-            SprayPaintColours, MagicWandColours, SnowGlobeColours, SpinTheTreeColours,
+            SprayPaintColours, MagicWandColours,
         ];
 
         public static ColourScheme? FindColourScheme(string? name) =>
@@ -88,8 +85,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(Lightsaber) => Lightsaber,
             nameof(SprayPaint) => SprayPaint,
             nameof(MagicWand) => MagicWand,
-            nameof(SnowGlobe) => SnowGlobe,
-            nameof(SpinTheTree) => SpinTheTree,
             _ => null,
         };
     }

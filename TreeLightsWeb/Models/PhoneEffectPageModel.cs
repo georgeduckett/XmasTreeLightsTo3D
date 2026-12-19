@@ -21,15 +21,6 @@ namespace TreeLightsWeb.Models
                 "Hold the button to charge a spell and let go to fire it. The longer you charge, the bigger the burst. A quick tap or " +
                 "a sharp flick of the phone fires a small one.",
                 "Charge", "Hold to charge, let go to fire", Pointing: true, Preview: "wand"),
-            "SnowGlobe" => new(name, "Snow Globe",
-                "The tree is a snow globe inside your phone. Hold the phone upright facing the tree and the snow settles at the bottom; " +
-                "tip it sideways, forwards or back and the snow slides that way. Shake the phone (or tap the button) to stir it all up.",
-                "Shake", "Tap to shake the globe", Pointing: false, Preview: "globe"),
-            "SpinTheTree" => new(name, "Spin the Tree",
-                "Hold your phone flat, screen up. Hold the button to grab the tree, then turn the phone round like a dial and the " +
-                "stripes turn with it. Let go while you're turning to fling them spinning. Tip the phone forwards or back to wind " +
-                "the stripes tighter. Grab again to stop it.",
-                "Grab", "Hold to grab, turn to spin", Pointing: false, Preview: "spin"),
             _ => throw new ArgumentException($"There's no phone page for {name}", nameof(name)),
         };
     }

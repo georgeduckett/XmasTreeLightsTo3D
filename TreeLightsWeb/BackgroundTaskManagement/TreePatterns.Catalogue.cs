@@ -41,8 +41,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(Lightsaber), "Lightsaber", "Wave your phone like a lightsaber to slice a glowing cut through the tree.", PhoneGroup, "Lightsaber"),
             new(nameof(SprayPaint), "Spray Paint", "Point your phone like a spray can to paint the tree; twist it to change colour, shake to wipe.", PhoneGroup, "SprayPaint"),
             new(nameof(MagicWand), "Magic Wand", "Point your phone to move a glowing orb, then charge and fire bursts of sparks.", PhoneGroup, "MagicWand"),
-            new(nameof(SnowGlobe), "Snow Globe", "The tree is a snow globe in your phone: tilt it to move the snow, shake to stir it up.", PhoneGroup, "SnowGlobe"),
-            new(nameof(SpinTheTree), "Spin the Tree", "Grab the stripes with your phone, turn to spin them and let go to fling them round.", PhoneGroup, "SpinTheTree"),
             new(nameof(RotateAroundAxis), "Rotate Around Axis", "The tree split into two colours by a turning plane.", ClassicsGroup),
             new(nameof(RotateDynamic), "Rotate Dynamic", "Two colours split by a plane that tilts as it turns.", ClassicsGroup),
             new(nameof(Balls), "Balls", "Three coloured balls bouncing around inside the tree.", ClassicsGroup),
@@ -82,8 +80,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 nameof(Lightsaber) => Lightsaber,
                 nameof(SprayPaint) => SprayPaint,
                 nameof(MagicWand) => MagicWand,
-                nameof(SnowGlobe) => SnowGlobe,
-                nameof(SpinTheTree) => SpinTheTree,
                 var found when found != null => AnimationNamed(found),
                 _ => null,
             };
