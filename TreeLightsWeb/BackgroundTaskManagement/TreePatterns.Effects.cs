@@ -109,6 +109,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             RunEffect(client, cancellationToken, tree => new MusicReactiveEffect(tree, _musicLevels, _settings.ColoursFor(MusicColours)),
                       nameof(MusicReactive));
 
+        /// <summary>Splits the tree into two colours along a plane matching the controlling phone's accelerometer.</summary>
+        public ValueTask TiltPlane(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new AccelerometerPlaneEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(TiltPlaneColours)),
+                nameof(TiltPlane));
+
         /// <summary>
         /// For the Configuration page: shows which side is set as the front, following the slider as it's moved, so it can
         /// be turned to face the room.

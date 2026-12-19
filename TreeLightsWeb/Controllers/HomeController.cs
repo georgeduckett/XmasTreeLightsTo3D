@@ -222,6 +222,19 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
+        /// <summary>The page that uses the phone's accelerometer to tilt a colour-splitting plane through the tree.</summary>
+        public IActionResult TiltPlane()
+        {
+            return View();
+        }
+
+        /// <summary>Starts the Tilt Plane animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartTiltPlane()
+        {
+            await _nowPlaying.Play(nameof(TiltPlane), "Tilt Plane", _treePatterns.TiltPlane);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

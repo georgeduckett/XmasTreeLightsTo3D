@@ -13,7 +13,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
     public partial class TreePatterns
     {
         public const string EffectsGroup = "3D effects", WordsGroup = "Words and pictures", MusicGroup = "Music",
-                            ClassicsGroup = "Classics", TestsGroup = "Tests";
+                            PhoneGroup = "Phone", ClassicsGroup = "Classics", TestsGroup = "Tests";
 
         /// <summary>Every animation, in the home page's order (its groups in the order they first appear).</summary>
         public static IReadOnlyList<AnimationInfo> Catalogue { get; } =
@@ -37,6 +37,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(Pictures), "Pictures", "A star, a heart, a snowflake and a present on the front, then any of your own.", WordsGroup),
             new(nameof(MusicReactive), "Music", "Lights that move to music played or heard on the music page.", MusicGroup, "Music"),
             new(nameof(Six), "Six", "A light show timed to the video on its page.", MusicGroup, "Six"),
+            new(nameof(TiltPlane), "Tilt Plane", "Two colours split by a plane that matches your phone's tilt.", PhoneGroup, "TiltPlane"),
             new(nameof(RotateAroundAxis), "Rotate Around Axis", "The tree split into two colours by a turning plane.", ClassicsGroup),
             new(nameof(RotateDynamic), "Rotate Dynamic", "Two colours split by a plane that tilts as it turns.", ClassicsGroup),
             new(nameof(Balls), "Balls", "Three coloured balls bouncing around inside the tree.", ClassicsGroup),
@@ -72,6 +73,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             {
                 nameof(Showcase) or nameof(Six) => null,
                 nameof(MusicReactive) => MusicReactive,
+                nameof(TiltPlane) => TiltPlane,
                 var found when found != null => AnimationNamed(found),
                 _ => null,
             };

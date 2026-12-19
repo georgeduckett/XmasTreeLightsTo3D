@@ -16,6 +16,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         private readonly IHubContext<TreeHub> _contextHub;
         private readonly MusicLevels _musicLevels;
+        private readonly PhoneMotion _phoneMotion;
         private readonly TreeSettingsService _settings;
         private readonly IWebHostEnvironment _environment;
         private readonly NowPlaying _nowPlaying;
@@ -23,11 +24,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
 
-        public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, TreeSettingsService settings, IWebHostEnvironment environment,
-                            NowPlaying nowPlaying, ShowcaseControl showcaseControl)
+        public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, PhoneMotion phoneMotion, TreeSettingsService settings,
+                            IWebHostEnvironment environment, NowPlaying nowPlaying, ShowcaseControl showcaseControl)
         {
             _contextHub = contextHub;
             _musicLevels = musicLevels;
+            _phoneMotion = phoneMotion;
             _settings = settings;
             _environment = environment;
             _nowPlaying = nowPlaying;

@@ -2,9 +2,28 @@
 
 namespace TreeLightsWeb.BackgroundTaskManagement
 {
-    public class TreeHub(MusicLevels musicLevels) : Hub
+    public class TreeHub(MusicLevels musicLevels, PhoneMotion phoneMotion) : Hub
     {
         /// <summary>The music page calls this about 30 times a second with what it's hearing (see <see cref="MusicLevels"/>).</summary>
         public void SendMusicLevels(float bass, float mid, float treble, int beats) => musicLevels.Update(bass, mid, treble, beats);
+
+        /// <summary>Claims ownership of the shared phone motion stream for the calling phone connection.</summary>
+        public void ClaimPhoneMotion() => phoneMotion.Claim(Context.ConnectionId);
+
+        /// <summary>Releases ownership of the shared phone motion stream if the calling connection owns it.</summary>
+        public void ReleasePhoneMotion() => phoneMotion.Release(Context.ConnectionId);
+
+        /// <summary>
+        /// A phone control page calls this about 30 times a second with its accelerometer reading (see <see cref="PhoneMotion"/>).
+        /// </summary>
+        public void SendPhoneMotion(float accelX, float accelY, float accelZ,
+                                    float? alpha = null, float? beta = null, float? gamma = null) =>
+            phoneMotion.Update(Context.ConnectionId, accelX, accelY, accelZ, alpha, beta, gamma);
+
+        public override Task OnDisconnectedAsync(Exception? exception)
+        {
+            phoneMotion.Release(Context.ConnectionId);
+            return base.OnDisconnectedAsync(exception);
+        }
     }
 }

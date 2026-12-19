@@ -1,0 +1,35 @@
+@{
+    ViewData["Title"] = "Tilt Plane";
+}
+
+<div class="text-center">
+    <h1 class="display-6">Tilt Plane</h1>
+    <p>
+        Tilt your phone to split the tree into two colours along a plane matching your phone's angle.
+        Motion sensor permission is only requested when you tap Start.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 my-3">
+        <button type="button" id="startBtn" class="btn btn-dark">Start</button>
+        <button type="button" id="stopBtn" class="btn btn-outline-dark" disabled>Stop</button>
+    </div>
+
+    <div class="mx-auto my-4 d-flex justify-content-center" style="perspective:400px">
+        <div id="phonePreview" class="border rounded-3 shadow-sm d-flex align-items-center justify-content-center"
+             style="width:140px;height:140px;background:linear-gradient(180deg,#d93025 50%,#1e8e3e 50%);transition:transform 60ms linear">
+            <span class="badge bg-dark bg-opacity-75">Plane</span>
+        </div>
+    </div>
+
+    <div class="mx-auto my-2 small text-muted font-monospace" style="max-width:360px">
+        <span id="accelReadout">X: 0.00 &nbsp; Y: 0.00 &nbsp; Z: 0.00 m/s²</span>
+    </div>
+
+    <p id="status" class="text-muted small my-3">Tap Start to begin on this phone.</p>
+    <p><a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/phone-motion.js" asp-append-version="true"></script>
+    <script src="~/js/tiltplane.js" asp-append-version="true"></script>
+}
