@@ -19,10 +19,11 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private const float DirectionSmoothing = 24f;
         private const float SubstepAngle = 0.04f;
         private const int MaxSubsteps = 12;
+        private const float HiltDistanceMultiplier = 3.5f;
 
         private readonly float[] _coreHeat = new float[tree.Count];
         private readonly float[] _edgeHeat = new float[tree.Count];
-        private readonly float _bladeLength = tree.BaseRadius * 4.5f + tree.ZMax;
+        private readonly float _bladeLength = tree.BaseRadius * (HiltDistanceMultiplier + 3.0f) + tree.ZMax;
         private readonly float _coreRadius = MathF.Max(0.05f, tree.BaseRadius * 0.14f);
         private readonly float _edgeRadius = MathF.Max(0.12f, tree.BaseRadius * 0.34f);
 
@@ -45,8 +46,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 right = -right;
             }
 
-            // Hilt position fixed in front of the tree so the user can stand still and aim through the whole tree.
-            var hilt = towards * (tree.BaseRadius * 1.6f) + new Vector3(0f, 0f, tree.ZMax * 0.35f);
+            // Hilt position fixed well back in front of the tree so the beam aligns naturally as the user aims across it.
+            var hilt = towards * (tree.BaseRadius * HiltDistanceMultiplier) + new Vector3(0f, 0f, tree.ZMax * 0.35f);
 
             var snapshot = motion.Read();
             Vector3 targetDir;
