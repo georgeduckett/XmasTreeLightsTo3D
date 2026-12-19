@@ -1,0 +1,65 @@
+@model TreeLightsWeb.Models.PhoneEffectPageModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="text-center phone-effect" data-start-url="@Model.StartUrl" data-preview="@Model.Preview">
+    <h1 class="display-6">@Model.Title</h1>
+    <p>@Model.Instructions</p>
+    <p class="small text-muted">Start each time from the same spot in front of the tree, with the phone pointing at it.</p>
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 my-3">
+        <button type="button" id="startBtn" class="btn btn-dark">Start</button>
+        @if (Model.Pointing)
+        {
+            <button type="button" id="recenterBtn" class="btn btn-outline-primary" disabled>Recenter</button>
+        }
+        <button type="button" id="stopBtn" class="btn btn-outline-dark" disabled>Stop</button>
+    </div>
+
+    <div class="my-4 d-flex justify-content-center">
+        <button type="button" id="actionBtn" class="phone-action-btn" disabled aria-label="@Model.ButtonHint">
+            <span id="actionLabel">@Model.ButtonLabel</span>
+        </button>
+    </div>
+    <p id="actionHint" class="small text-muted">@Model.ButtonHint</p>
+
+    <div class="mx-auto my-2 small text-muted font-monospace" style="max-width:420px">
+        <span id="readout">&nbsp;</span>
+    </div>
+
+    <p id="status" class="text-muted small my-3">Tap Start to begin on this phone.</p>
+    <p><a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
+</div>
+
+<style>
+    .phone-action-btn {
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        border: 4px solid #212529;
+        background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ced4da 70%);
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: #212529;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        transition: transform 60ms linear, box-shadow 120ms linear;
+    }
+
+    .phone-action-btn:disabled {
+        opacity: 0.4;
+    }
+
+    .phone-action-btn.pressed {
+        transform: scale(0.94);
+        box-shadow: 0 0 28px 6px var(--glow, rgba(0, 0, 0, 0.35));
+    }
+</style>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script src="~/js/phone-motion.js" asp-append-version="true"></script>
+    <script src="~/js/phone-effect.js" asp-append-version="true"></script>
+}

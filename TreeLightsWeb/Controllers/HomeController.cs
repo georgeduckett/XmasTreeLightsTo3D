@@ -248,6 +248,58 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
+        /// <summary>The page for Spray Paint, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult SprayPaint()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(SprayPaint)));
+        }
+
+        /// <summary>Starts the Spray Paint animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartSprayPaint()
+        {
+            await _nowPlaying.Play(nameof(SprayPaint), "Spray Paint", _treePatterns.SprayPaint);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Magic Wand, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult MagicWand()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(MagicWand)));
+        }
+
+        /// <summary>Starts the Magic Wand animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartMagicWand()
+        {
+            await _nowPlaying.Play(nameof(MagicWand), "Magic Wand", _treePatterns.MagicWand);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Snow Globe, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult SnowGlobe()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(SnowGlobe)));
+        }
+
+        /// <summary>Starts the Snow Globe animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartSnowGlobe()
+        {
+            await _nowPlaying.Play(nameof(SnowGlobe), "Snow Globe", _treePatterns.SnowGlobe);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
+        /// <summary>The page for Spin the Tree, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult SpinTheTree()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(SpinTheTree)));
+        }
+
+        /// <summary>Starts the Spin the Tree animation on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartSpinTheTree()
+        {
+            await _nowPlaying.Play(nameof(SpinTheTree), "Spin the Tree", _treePatterns.SpinTheTree);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

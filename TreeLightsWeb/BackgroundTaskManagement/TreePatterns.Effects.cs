@@ -121,6 +121,30 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 tree => new LightsaberEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(LightsaberColours)),
                 nameof(Lightsaber));
 
+        /// <summary>Point the phone like a spray can and hold its button to paint the tree; twist it to change colour, shake to wipe.</summary>
+        public ValueTask SprayPaint(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new SprayPaintEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(SprayPaintColours)),
+                nameof(SprayPaint));
+
+        /// <summary>Point the phone like a wand: a glowing orb follows it, and holding then letting go of its button fires a burst.</summary>
+        public ValueTask MagicWand(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new MagicWandEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(MagicWandColours)),
+                nameof(MagicWand));
+
+        /// <summary>The tree as a snow globe held in the phone: tilt it to move the snow, shake it to stir it up.</summary>
+        public ValueTask SnowGlobe(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new SnowGlobeEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(SnowGlobeColours)),
+                nameof(SnowGlobe));
+
+        /// <summary>Candy-cane stripes to grab and spin with the phone, and fling with momentum.</summary>
+        public ValueTask SpinTheTree(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new SpinTheTreeEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(SpinTheTreeColours)),
+                nameof(SpinTheTree));
+
         /// <summary>
         /// For the Configuration page: shows which side is set as the front, following the slider as it's moved, so it can
         /// be turned to face the room.

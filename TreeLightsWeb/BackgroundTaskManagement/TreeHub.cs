@@ -20,6 +20,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                                     float? alpha = null, float? beta = null, float? gamma = null) =>
             phoneMotion.Update(Context.ConnectionId, accelX, accelY, accelZ, alpha, beta, gamma);
 
+        /// <summary>A phone control page calls this when its on-screen button is pressed or let go.</summary>
+        public void SetPhoneButton(bool down) => phoneMotion.SetButton(Context.ConnectionId, down);
+
         public override Task OnDisconnectedAsync(Exception? exception)
         {
             phoneMotion.Release(Context.ConnectionId);

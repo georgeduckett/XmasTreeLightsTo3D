@@ -17,6 +17,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private float _accelX, _accelY, _accelZ;
         private float? _alpha, _beta, _gamma;
         private long _updated = long.MinValue / 2;
+        private bool _buttonDown;
+        private int _buttonPresses;
 
         /// <summary>Gives control of the motion stream to <paramref name="connectionId"/> (the phone starting the animation).</summary>
         public void Claim(string connectionId)
@@ -36,6 +38,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 if (_ownerConnectionId == connectionId)
                 {
                     _ownerConnectionId = null;
+                    _buttonDown = false;
                 }
             }
         }
@@ -66,24 +69,53 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             }
         }
 
+        /// <summary>
+        /// Records the phone page's on-screen button being pressed or let go by <paramref name="connectionId"/> (ignored unless
+        /// it owns the motion stream). Each press is counted, so a quick tap between two frames isn't missed.
+        /// </summary>
+        public void SetButton(string connectionId, bool down)
+        {
+            lock (_lock)
+            {
+                if (_ownerConnectionId != null && _ownerConnectionId != connectionId)
+                {
+                    return;
+                }
+
+                if (down && !_buttonDown)
+                {
+                    _buttonPresses++;
+                }
+                _buttonDown = down;
+            }
+        }
+
         public PhoneMotionSnapshot Read()
         {
             lock (_lock)
             {
+                var secondsSinceUpdate = (Environment.TickCount64 - _updated) / 1000.0;
+                var live = _ownerConnectionId != null && secondsSinceUpdate < 2.0;
                 return new PhoneMotionSnapshot(
                     _accelX, _accelY, _accelZ,
                     _alpha, _beta, _gamma,
-                    (Environment.TickCount64 - _updated) / 1000.0,
-                    _ownerConnectionId != null);
+                    secondsSinceUpdate,
+                    _ownerConnectionId != null,
+                    live && _buttonDown,
+                    _buttonPresses);
             }
         }
     }
 
-    /// <summary>A point-in-time snapshot of the phone's accelerometer and optional orientation readings.</summary>
+    /// <summary>
+    /// A point-in-time snapshot of the phone's accelerometer and optional orientation readings, plus its on-screen button:
+    /// whether it's held now, and how many times it's been pressed in total (compare with an earlier count to spot taps).
+    /// </summary>
     public readonly record struct PhoneMotionSnapshot(
         float AccelX, float AccelY, float AccelZ,
         float? Alpha, float? Beta, float? Gamma,
-        double SecondsSinceUpdate, bool HasOwner)
+        double SecondsSinceUpdate, bool HasOwner,
+        bool ButtonDown = false, int ButtonPresses = 0)
     {
         /// <summary>Whether the owning phone is actively sending readings (it stops when paused, stopped or closed).</summary>
         public bool IsLive => HasOwner && SecondsSinceUpdate < 2.0;
