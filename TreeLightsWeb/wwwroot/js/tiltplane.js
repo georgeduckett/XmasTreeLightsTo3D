@@ -8,8 +8,17 @@
     const preview = document.getElementById('phonePreview');
 
     const sensor = new PhoneMotionSensor({
+        includeOrientation: true,
         onStatus: message => { status.textContent = message; },
         onReading: reading => {
+            if (reading.alpha !== null && reading.beta !== null && reading.gamma !== null) {
+                readout.textContent =
+                    `Yaw: ${reading.alpha.toFixed(0)}°   Pitch: ${reading.beta.toFixed(0)}°   Roll: ${reading.gamma.toFixed(0)}°`;
+                preview.style.transform =
+                    `rotateZ(${(-reading.alpha).toFixed(1)}deg) rotateX(${reading.beta.toFixed(1)}deg) rotateY(${reading.gamma.toFixed(1)}deg)`;
+                return;
+            }
+
             readout.textContent =
                 `X: ${reading.x.toFixed(2)}   Y: ${reading.y.toFixed(2)}   Z: ${reading.z.toFixed(2)} m/s²`;
 

@@ -109,21 +109,43 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// <summary>
         /// The unit normal vector of a plane matching the phone's screen orientation, expressed in 3D tree coordinates
         /// relative to the viewer standing at <paramref name="orientation"/>.
-        /// Flat face up produces (0, 0, 1); upright facing the viewer produces the vector towards the viewer;
-        /// tilted left/right tilts towards the viewer's right/left.
+        /// Uses the full W3C device orientation angles (alpha, beta, gamma) when available so yaw (rotating around
+        /// the vertical axis) turns the plane around the tree and spinning upright like a steering wheel keeps it fixed;
+        /// falls back to the gravity vector from the accelerometer if orientation angles aren't available.
         /// </summary>
         public Vector3? ScreenPlaneNormal(TreeOrientation orientation)
         {
-            if (!TryGetUpVector(out var u))
+            float nRight, nTowards, nUp;
+
+            if (Alpha is float alphaDeg && Beta is float betaDeg && Gamma is float gammaDeg &&
+                float.IsFinite(alphaDeg) && float.IsFinite(betaDeg) && float.IsFinite(gammaDeg))
+            {
+                // W3C DeviceOrientation intrinsic Z-X'-Y'' rotation: R = Rz(alpha) * Rx(beta) * Ry(gamma).
+                // The screen normal is R * (0, 0, 1) in viewer-relative ENU frame (+X = right, -Y = towards viewer, +Z = up).
+                const float degToRad = MathF.PI / 180f;
+                var a = alphaDeg * degToRad;
+                var b = betaDeg * degToRad;
+                var g = gammaDeg * degToRad;
+
+                var (sa, ca) = MathF.SinCos(a);
+                var (sb, cb) = MathF.SinCos(b);
+                var (sg, cg) = MathF.SinCos(g);
+
+                nRight = ca * sg + sa * sb * cg;
+                nTowards = -(sa * sg - ca * sb * cg);
+                nUp = cb * cg;
+            }
+            else if (TryGetUpVector(out var u))
+            {
+                // Accelerometer-only fallback (cannot detect yaw around vertical axis).
+                nRight = -u.X;
+                nTowards = u.Y;
+                nUp = u.Z;
+            }
+            else
             {
                 return null;
             }
-
-            // In the viewer's frame (right, towards viewer, world up), mapping the phone's screen normal (0, 0, 1)
-            // using the accelerometer's world-up vector u gives (-u.X, u.Y, u.Z), which is already unit length.
-            var nRight = -u.X;
-            var nTowards = u.Y;
-            var nUp = u.Z;
 
             var viewer = (-90 + orientation.FrontDirection) * MathF.PI / 180f;
             float towardsX = MathF.Cos(viewer), towardsY = MathF.Sin(viewer);

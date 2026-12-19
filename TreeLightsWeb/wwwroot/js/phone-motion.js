@@ -28,6 +28,7 @@
             this._timer = null;
             this._latest = null;
             this._orientation = { alpha: null, beta: null, gamma: null };
+            this._alphaOrigin = null;
             this._receivedAny = false;
             this._noDataTimer = null;
 
@@ -68,20 +69,18 @@
             if (!PhoneMotionSensor.isSupported()) {
                 return 'unsupported';
             }
-            if (typeof DeviceMotionEvent.requestPermission === 'function') {
-                const state = await DeviceMotionEvent.requestPermission();
-                if (state !== 'granted') {
-                    return 'denied';
-                }
-            }
-            if (this.includeOrientation &&
+            const motionPromise = typeof DeviceMotionEvent.requestPermission === 'function'
+                ? DeviceMotionEvent.requestPermission()
+                : Promise.resolve('granted');
+            const orientationPromise = (this.includeOrientation &&
                 typeof DeviceOrientationEvent !== 'undefined' &&
-                typeof DeviceOrientationEvent.requestPermission === 'function') {
-                try {
-                    await DeviceOrientationEvent.requestPermission();
-                } catch {
-                    // Orientation is optional; continue with accelerometer only
-                }
+                typeof DeviceOrientationEvent.requestPermission === 'function')
+                ? DeviceOrientationEvent.requestPermission().catch(() => 'denied')
+                : Promise.resolve('granted');
+
+            const [motionState] = await Promise.all([motionPromise, orientationPromise]);
+            if (motionState !== 'granted') {
+                return 'denied';
             }
             return 'granted';
         }
@@ -126,6 +125,7 @@
             this._running = true;
             this._receivedAny = false;
             this._latest = null;
+            this._alphaOrigin = null;
 
             window.addEventListener('devicemotion', this._handleMotion, true);
             if (this.includeOrientation) {
@@ -191,12 +191,43 @@
             this._receivedAny = true;
         }
 
+        /** Resets the current heading (alpha) as facing the front of the tree. */
+        recenter() {
+            if (this._orientation.alpha !== null && Number.isFinite(this._orientation.alpha)) {
+                this._alphaOrigin = this._orientation.alpha;
+            } else {
+                this._alphaOrigin = null;
+            }
+        }
+
         _handleOrientation(event) {
+            let alpha = event.alpha;
+            if (alpha !== null && Number.isFinite(alpha)) {
+                if (this._alphaOrigin === null) {
+                    this._alphaOrigin = alpha;
+                }
+                alpha = ((alpha - this._alphaOrigin) % 360 + 360) % 360;
+            }
             this._orientation = {
-                alpha: event.alpha,
+                alpha,
                 beta: event.beta,
                 gamma: event.gamma,
             };
+            if (this._latest) {
+                this._latest.alpha = alpha;
+                this._latest.beta = event.beta;
+                this._latest.gamma = event.gamma;
+            } else if (alpha !== null || event.beta !== null || event.gamma !== null) {
+                this._latest = {
+                    x: 0,
+                    y: 0,
+                    z: 0,
+                    alpha,
+                    beta: event.beta,
+                    gamma: event.gamma,
+                };
+                this._receivedAny = true;
+            }
         }
 
         _sendLatest() {
