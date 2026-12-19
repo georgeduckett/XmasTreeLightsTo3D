@@ -28,6 +28,7 @@ builder.Services.AddTransient<TreePatterns>();
 builder.Services.AddSingleton<MusicLevels>(); // What the music page hears, for the music-reactive animation
 builder.Services.AddSingleton<TreeSettingsService>(); // The Configuration page's settings (orientation, palettes, showcase)
 builder.Services.AddSingleton<NowPlaying>(); // What's playing on the tree, for the home page
+builder.Services.AddSingleton<ShowcaseControl>(); // Shared Showcase order and active effect control
 builder.Services.AddHostedService<WledClientControllingHostedService<WledTreeClient>>();
 builder.Services.AddSingleton<CapturedImageStore>();
 builder.Services.AddSingleton<ImageCaptureCoordinator>();

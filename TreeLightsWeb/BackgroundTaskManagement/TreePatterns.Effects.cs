@@ -92,7 +92,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     Console.WriteLine($"Showcase: {ShowcaseLabel(name)}{(paused ? " (paused)" : "")}");
                     _nowPlaying.ShowcaseShowing(name, ShowcaseLabel(name), seconds, next, ShowcaseLabel(next), paused);
                 },
-                _showcaseOrder, startPaused, stepDirection));
+                _showcaseControl.Order, startPaused, stepDirection));
 
         private static string ShowcaseLabel(string name) => ShowcaseEffects.FirstOrDefault(e => e.Name == name).Label ?? name;
 

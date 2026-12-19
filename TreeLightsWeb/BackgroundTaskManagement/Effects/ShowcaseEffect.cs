@@ -81,6 +81,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private float _incomingStart, _incomingTime;
         private int _transitions;
         private int _pendingStep;
+        private TaskCompletionSource? _stepCompleted;
         private bool _paused;
         private bool _pauseChanged;
         // The wipe: a plane (normal, and the range of positions it sweeps over), or a hand going round from an angle
@@ -127,12 +128,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         public void Render(float t, float dt, ColourBuffer frame)
         {
             int pendingStep;
+            TaskCompletionSource? stepCompleted;
             bool paused;
             bool pauseChanged;
             lock (_stateLock)
             {
                 pendingStep = _pendingStep;
                 _pendingStep = 0;
+                stepCompleted = _stepCompleted;
+                _stepCompleted = null;
                 paused = _paused;
                 pauseChanged = _pauseChanged;
                 _pauseChanged = false;
@@ -164,6 +168,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     PromoteIncoming();
                 }
                 StartTransition(t, forward: pendingStep > 0, paused: paused);
+                stepCompleted?.TrySetResult();
             }
             else if (_incoming == null && done)
             {
@@ -208,6 +213,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         public void Dispose()
         {
+            TaskCompletionSource? stepCompleted;
+            lock (_stateLock)
+            {
+                stepCompleted = _stepCompleted;
+                _stepCompleted = null;
+            }
+            stepCompleted?.TrySetResult();
             (_current as IDisposable)?.Dispose();
             (_incoming as IDisposable)?.Dispose();
         }
@@ -218,9 +230,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         public void RequestSkip() => RequestStep(forward: true);
 
         /// <summary>Requests an immediate transition to the next or previous effect in the showcase order.</summary>
-        public void RequestStep(bool forward)
+        public Task RequestStep(bool forward)
         {
-            lock (_stateLock) _pendingStep = forward ? 1 : -1;
+            lock (_stateLock)
+            {
+                _pendingStep = forward ? 1 : -1;
+                _stepCompleted ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return _stepCompleted.Task;
+            }
         }
 
         /// <summary>Pauses (no timer, keeps playing current animation) or unpauses (re-introduces timer) the showcase.</summary>

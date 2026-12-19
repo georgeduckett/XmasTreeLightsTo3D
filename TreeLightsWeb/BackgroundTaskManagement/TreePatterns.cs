@@ -19,21 +19,19 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly TreeSettingsService _settings;
         private readonly IWebHostEnvironment _environment;
         private readonly NowPlaying _nowPlaying;
+        private readonly ShowcaseControl _showcaseControl;
         private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
-        private readonly ShowcaseOrder _showcaseOrder = new();
-        private ShowcaseEffect? _showcaseEffect;
 
         public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, TreeSettingsService settings, IWebHostEnvironment environment,
-                            NowPlaying nowPlaying)
+                            NowPlaying nowPlaying, ShowcaseControl showcaseControl)
         {
             _contextHub = contextHub;
             _musicLevels = musicLevels;
             _settings = settings;
             _environment = environment;
             _nowPlaying = nowPlaying;
-            _showcaseOrder.Rebuild(ShowcaseLineUp());
-            _settings.SettingsChanged += () => _showcaseOrder.Rebuild(ShowcaseLineUp());
+            _showcaseControl = showcaseControl;
         }
         private async Task DelayNoException(int delay, CancellationToken ct)
         {
@@ -65,25 +63,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             Math.Max(1, (int)MathF.Round(milliseconds / Math.Max(0.01f, speed)));
 
         /// <summary>Skips to the next animation in the Showcase, if the Showcase is running.</summary>
-        public void RequestShowcaseSkip() => _showcaseEffect?.RequestSkip();
+        public void RequestShowcaseSkip() => _ = _showcaseControl.TryStepAsync(forward: true);
 
         /// <summary>Steps the Showcase forward or backward if it's currently running. Returns true if handled.</summary>
-        public bool TryStepShowcase(bool forward)
-        {
-            var active = _showcaseEffect;
-            if (active == null) return false;
-            active.RequestStep(forward);
-            return true;
-        }
+        public Task<bool> TryStepShowcaseAsync(bool forward) => _showcaseControl.TryStepAsync(forward);
 
         /// <summary>Pauses or unpauses the Showcase if it's currently running. Returns true if handled.</summary>
-        public bool SetShowcasePaused(bool paused)
-        {
-            var active = _showcaseEffect;
-            if (active == null) return false;
-            active.SetPaused(paused);
-            return true;
-        }
+        public bool SetShowcasePaused(bool paused) => _showcaseControl.SetPaused(paused);
 
         /// <summary>
         /// Runs an effect until the animation's stopped: draws a frame from the time since it started, sends it, and repeats
@@ -97,7 +83,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             var tree = TreeGeometry.For(client);
             var effect = createEffect(tree);
             var se = effect as ShowcaseEffect;
-            if (se != null) _showcaseEffect = se;
+            if (se != null) _showcaseControl.Attach(se);
             try
             {
                 var frame = new ColourBuffer(tree.Count);
@@ -124,7 +110,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             }
             finally
             {
-                if (_showcaseEffect == se) _showcaseEffect = null;
+                if (se != null) _showcaseControl.Detach(se);
                 (effect as IDisposable)?.Dispose();
             }
         }

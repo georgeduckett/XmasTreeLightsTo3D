@@ -17,7 +17,7 @@
     const prevButton = document.getElementById('nowPrev');
     const pauseButton = document.getElementById('nowPause');
     const unpauseButton = document.getElementById('nowUnpause');
-    const nextButton = document.getElementById('nowNext');
+    const nextButton = document.getElementById('nowNextButton');
     const announce = document.getElementById('nowAnnounce');
     const garland = [...document.querySelectorAll('.garland-bulb')];
     const tiles = [...document.querySelectorAll('.tiles [data-name]')];
@@ -171,7 +171,7 @@
     }
 
     async function get(url) {
-        const response = await fetch(url);
+        const response = await fetch(url, { cache: 'no-store' });
         if (!response.ok) throw new Error((await response.text()) || response.statusText);
         return response.json();
     }

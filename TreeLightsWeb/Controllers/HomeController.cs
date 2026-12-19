@@ -65,18 +65,22 @@ namespace TreeLightsWeb.Controllers
 
         /// <summary>Skips to the next animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
         [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public Task<IActionResult> SkipShowcase() => StepShowcase(forward: true);
 
         /// <summary>Advances to the next animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
         [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public Task<IActionResult> NextShowcase() => StepShowcase(forward: true);
 
         /// <summary>Goes back to the previous animation in the Showcase (starting the Showcase paused if it isn't running).</summary>
         [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public Task<IActionResult> PreviousShowcase() => StepShowcase(forward: false);
 
         /// <summary>Pauses the Showcase so it keeps playing the current animation with no timer.</summary>
         [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult PauseShowcase()
         {
             _treePatterns.SetShowcasePaused(true);
@@ -85,6 +89,7 @@ namespace TreeLightsWeb.Controllers
 
         /// <summary>Unpauses the Showcase to re-introduce the timer.</summary>
         [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult UnpauseShowcase()
         {
             _treePatterns.SetShowcasePaused(false);
@@ -93,7 +98,7 @@ namespace TreeLightsWeb.Controllers
 
         private async Task<IActionResult> StepShowcase(bool forward)
         {
-            if (_treePatterns.TryStepShowcase(forward))
+            if (await _treePatterns.TryStepShowcaseAsync(forward))
             {
                 return Json(_nowPlaying.State);
             }
