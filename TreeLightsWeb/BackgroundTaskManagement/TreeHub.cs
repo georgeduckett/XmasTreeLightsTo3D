@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR;
+using TreeLightsWeb.BackgroundTaskManagement.Effects;
 
 namespace TreeLightsWeb.BackgroundTaskManagement
 {
@@ -25,6 +26,11 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         /// <summary>The phone page for a game (Target Practice) calls this a few times a second to show the score.</summary>
         public PhoneGameSnapshot GetPhoneGame() => phoneMotion.Game.Read();
+
+        /// <summary>A phone control page calls this when a colour is picked on its screen (#RRGGBB, or null to stop using one).</summary>
+        public void SetPhoneColour(string? colour) =>
+            phoneMotion.SetColour(Context.ConnectionId,
+                PaletteSampler.TryParseHex(colour, out var rgb) ? rgb : null);
 
         public override Task OnDisconnectedAsync(Exception? exception)
         {

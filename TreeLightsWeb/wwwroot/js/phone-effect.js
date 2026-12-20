@@ -1,6 +1,7 @@
 // The shared page for phone-controlled animations (Views/Home/PhoneEffect.cshtml): streams this phone's orientation and
-// accelerometer to the tree with PhoneMotionSensor, plus a big hold-down button, and shows a small preview on the button.
-// Permission to use the motion sensors is only requested when the user taps Start.
+// accelerometer to the tree with PhoneMotionSensor. Once started, the whole screen is a hold-down button (apart from the
+// controls along the top), with a small preview in the middle. Permission to use the motion sensors is only requested when
+// the user taps Start.
 (() => {
     const page = document.querySelector('.phone-effect');
     const startUrl = page.dataset.startUrl;
@@ -11,12 +12,16 @@
     const actionBtn = document.getElementById('actionBtn');
     const actionLabel = document.getElementById('actionLabel');
     const status = document.getElementById('status');
+    const touchArea = document.getElementById('touchArea');
+    const touchStatus = document.getElementById('touchStatus');
+    const swatches = document.querySelectorAll('.paint-swatch');
     const readout = document.getElementById('readout');
 
     const baseLabel = actionLabel.textContent;
     let held = false;
     let heldSince = 0;
     let latest = null;
+    let pickedColour = '';
 
     const swingG = r => {
         const mag = Math.hypot(r.x, r.y, r.z);
@@ -27,12 +32,14 @@
     const previews = {
         // The paint colour, from how far the phone is twisted (the same as the tree works it out)
         paint(r) {
-            if (r.gamma === null) return;
+            if (r.gamma === null && !pickedColour) return;
             const hue = (((r.gamma / 120) % 1) + 1) % 1 * 360;
-            const colour = `hsl(${hue.toFixed(0)}, 100%, 50%)`;
+            const colour = pickedColour || `hsl(${hue.toFixed(0)}, 100%, 50%)`;
             actionBtn.style.background = `radial-gradient(circle at 35% 30%, #ffffff 0%, ${colour} 55%)`;
             actionBtn.style.setProperty('--glow', colour);
-            readout.textContent = `Twist: ${r.gamma.toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
+            readout.textContent = pickedColour
+                ? `Shake: ${swingG(r).toFixed(1)} g`
+                : `Twist: ${(r.gamma ?? 0).toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
         },
         // How charged the spell is
         wand: r => showCharge(r, '185, 140, 255', 1400),
@@ -44,7 +51,7 @@
             actionBtn.style.setProperty('--glow', 'rgba(30, 144, 255, 0.9)');
             actionBtn.style.background = held
                 ? 'radial-gradient(circle at 35% 30%, #ffffff 0%, #1e90ff 60%)'
-                : 'radial-gradient(circle at 35% 30%, #ffffff 0%, #ced4da 70%)';
+                : '';
         },
     };
 
@@ -72,7 +79,7 @@
             document.getElementById('gameScore').textContent = lastGame.score;
             document.getElementById('gameBest').textContent = lastGame.best;
             document.getElementById('gameMessage').textContent =
-                lastGame.state === 'over' ? `${lastGame.message} Tap Fire to play again.` : lastGame.message;
+                lastGame.state === 'over' ? `${lastGame.message} Tap to play again.` : lastGame.message;
             showClock();
         } catch { /* (try again next time) */ }
     };
@@ -107,26 +114,37 @@
 
     const sensor = new PhoneMotionSensor({
         includeOrientation: true,
-        onStatus: message => { status.textContent = message; },
+        onStatus: message => {
+            status.textContent = message;
+            if (touchStatus) touchStatus.textContent = message;
+        },
         onReading: reading => {
             latest = reading;
             previews[preview]?.(reading);
         },
     });
 
-    sensor.bindHoldButton(actionBtn, down => {
+    // Anywhere on the screen is the button, except the controls along the top
+    sensor.bindHoldButton(touchArea, down => {
         held = down;
         if (down) heldSince = performance.now();
         if (navigator.vibrate) navigator.vibrate(down ? 15 : 8);
         if (!down && latest) previews[preview]?.(latest);
-    });
+    }, '.no-press');
+
+    // Picking a paint colour on the screen (or going back to choosing it by twisting the phone)
+    swatches.forEach(swatch => swatch.addEventListener('click', () => {
+        pickedColour = swatch.dataset.colour;
+        swatches.forEach(s => s.classList.toggle('selected', s === swatch));
+        sensor.setColour(pickedColour);
+        previews[preview]?.(latest ?? { x: 0, y: 9.81, z: 0, alpha: null, beta: null, gamma: null });
+    }));
 
     const setRunning = running => {
         startBtn.disabled = running;
-        stopBtn.disabled = !running;
-        actionBtn.disabled = !running;
-        if (recenterBtn) recenterBtn.disabled = !running;
+        touchArea.hidden = !running;
         watchGame(running);
+        if (running && pickedColour) sensor.setColour(pickedColour);
     };
 
     startBtn.addEventListener('click', async () => {
@@ -137,9 +155,9 @@
             return;
         }
         setRunning(true);
-        status.textContent = recenterBtn
+        touchStatus.textContent = recenterBtn
             ? "Point the top of your phone at the tree. Tap Recenter while pointing straight at it if the aim feels off."
-            : "Go! " + document.getElementById('actionHint').textContent + ".";
+            : "";
         fetch(startUrl).catch(err => {
             status.textContent = "Couldn't start the animation on the tree: " + err;
         });
@@ -147,7 +165,7 @@
 
     recenterBtn?.addEventListener('click', () => {
         sensor.recenter();
-        status.textContent = "Recentered! Straight ahead now points at the tree.";
+        touchStatus.textContent = "Recentered! Straight ahead now points at the tree.";
     });
 
     stopBtn.addEventListener('click', () => {

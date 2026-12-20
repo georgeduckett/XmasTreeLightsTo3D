@@ -1,6 +1,8 @@
 @model TreeLightsWeb.Models.PhoneEffectPageModel
 @{
     ViewData["Title"] = Model.Title;
+    // The colours that can be picked on Spray Paint's screen (as well as choosing by twisting the phone)
+    var paints = new[] { "#FF0000", "#FF7A00", "#FFD800", "#00D000", "#00D8FF", "#0040FF", "#9B30FF", "#FF2FB0", "#FFFFFF" };
 }
 
 <div class="text-center phone-effect" data-start-url="@Model.StartUrl" data-preview="@Model.Preview">
@@ -8,66 +10,125 @@
     <p>@Model.Instructions</p>
     <p class="small text-muted">Start each time from the same spot in front of the tree, with the phone pointing at it.</p>
     <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 my-3">
-        <button type="button" id="startBtn" class="btn btn-dark">Start</button>
-        @if (Model.Pointing)
+        <button type="button" id="startBtn" class="btn btn-dark btn-lg">Start</button>
+    </div>
+    <p id="status" class="text-muted small my-3">Tap Start to begin on this phone. Once started, the whole screen is the button.</p>
+    <p><a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
+</div>
+
+@* Once started, the whole screen is the button (apart from the controls along the top) *@
+<div id="touchArea" class="phone-touch-area" hidden>
+    <div class="phone-touch-controls no-press">
+        <div class="d-flex justify-content-center gap-2">
+            @if (Model.Pointing)
+            {
+                <button type="button" id="recenterBtn" class="btn btn-outline-light">Recenter</button>
+            }
+            <button type="button" id="stopBtn" class="btn btn-light">Stop</button>
+        </div>
+        @if (Model.Preview == "paint")
         {
-            <button type="button" id="recenterBtn" class="btn btn-outline-primary" disabled>Recenter</button>
+            <div class="d-flex flex-wrap justify-content-center gap-2 mt-3" id="swatches">
+                <button type="button" class="paint-swatch selected" data-colour="" title="Twist the phone to choose"
+                        style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)">↻</button>
+                @foreach (var paint in paints)
+                {
+                    <button type="button" class="paint-swatch" data-colour="@paint" style="background:@paint" title="@paint"></button>
+                }
+            </div>
+            <div class="small mt-1 opacity-75" id="swatchHint">Twist the phone to change colour, or pick one</div>
         }
-        <button type="button" id="stopBtn" class="btn btn-outline-dark" disabled>Stop</button>
     </div>
 
     @if (Model.Preview == "game")
     {
-        <div id="gamePanel" class="mx-auto my-3 p-3 border rounded-3" style="max-width:320px" hidden>
+        <div id="gamePanel" class="mx-auto mt-3 p-3 rounded-3" style="max-width:320px;background:rgba(255,255,255,0.08)">
             <div class="display-3 fw-bold font-monospace" id="gameTime">0:45</div>
             <div class="progress my-2" style="height:8px">
                 <div id="gameTimeBar" class="progress-bar bg-success" style="width:100%"></div>
             </div>
             <div class="fs-4">Score: <strong id="gameScore">0</strong></div>
-            <div class="small text-muted">Best: <span id="gameBest">0</span></div>
+            <div class="small opacity-75">Best: <span id="gameBest">0</span></div>
             <div class="fw-semibold mt-2" id="gameMessage">&nbsp;</div>
         </div>
     }
 
-    <div class="my-4 d-flex justify-content-center">
-        <button type="button" id="actionBtn" class="phone-action-btn" disabled aria-label="@Model.ButtonHint">
-            <span id="actionLabel">@Model.ButtonLabel</span>
-        </button>
+    <div class="phone-touch-centre">
+        <div id="actionBtn" class="phone-action-btn"><span id="actionLabel">@Model.ButtonLabel</span></div>
+        <p id="actionHint" class="mt-3 mb-1">@Model.ButtonHint</p>
+        <div class="small font-monospace opacity-75" id="readout">&nbsp;</div>
+        <p id="touchStatus" class="small opacity-75 mt-2 px-3"></p>
     </div>
-    <p id="actionHint" class="small text-muted">@Model.ButtonHint</p>
-
-    <div class="mx-auto my-2 small text-muted font-monospace" style="max-width:420px">
-        <span id="readout">&nbsp;</span>
-    </div>
-
-    <p id="status" class="text-muted small my-3">Tap Start to begin on this phone.</p>
-    <p><a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
 </div>
 
 <style>
-    .phone-action-btn {
-        width: 180px;
-        height: 180px;
-        border-radius: 50%;
-        border: 4px solid #212529;
-        background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ced4da 70%);
-        font-size: 1.6rem;
-        font-weight: 600;
-        color: #212529;
+    .phone-touch-area {
+        position: fixed;
+        inset: 0;
+        z-index: 2000;
+        background: #111418;
+        color: #f8f9fa;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        padding: 16px 12px;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
         -webkit-touch-callout: none;
+        transition: background-color 120ms linear;
+    }
+
+    .phone-touch-area[hidden] {
+        display: none;
+    }
+
+    .phone-touch-area.pressed {
+        background: #1d232b;
+    }
+
+    .phone-touch-centre {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+
+    .phone-action-btn {
+        width: 170px;
+        height: 170px;
+        border-radius: 50%;
+        border: 4px solid #f8f9fa;
+        background: radial-gradient(circle at 35% 30%, #ffffff 0%, #6c757d 75%);
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: #212529;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         transition: transform 60ms linear, box-shadow 120ms linear;
     }
 
-    .phone-action-btn:disabled {
-        opacity: 0.4;
+    .phone-touch-area.pressed .phone-action-btn {
+        transform: scale(0.94);
+        box-shadow: 0 0 28px 6px var(--glow, rgba(255, 255, 255, 0.35));
     }
 
-    .phone-action-btn.pressed {
-        transform: scale(0.94);
-        box-shadow: 0 0 28px 6px var(--glow, rgba(0, 0, 0, 0.35));
+    .paint-swatch {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, 0.35);
+        color: #fff;
+        font-weight: 700;
+        text-shadow: 0 0 3px #000;
+    }
+
+    .paint-swatch.selected {
+        border-color: #fff;
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
     }
 </style>
 

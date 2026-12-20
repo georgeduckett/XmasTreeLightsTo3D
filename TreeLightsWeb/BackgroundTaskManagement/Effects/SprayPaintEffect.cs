@@ -5,7 +5,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
     /// <summary>
     /// Point the phone at the tree like a spray can and hold the on-screen button to spray paint onto the lights. Twisting
-    /// the phone (rolling it round the way it's pointing) turns the paint colour round the colour wheel. The paint stays
+    /// the phone (rolling it round the way it's pointing) turns the paint colour round the colour wheel, unless a colour has
+    /// been picked on the phone's screen. The paint stays
     /// where it's sprayed, with a glossy wet sheen that dries off; a hard shake wipes the tree clean from the top down.
     /// While not spraying, a small cursor in the paint colour shows where the can is pointing.
     /// With no phone connected it paints rainbow scribbles by itself and wipes them every so often.
@@ -42,6 +43,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             Vector3 targetDir;
             bool spraying;
+            Rgb? picked = null;
             float targetHue;
             if (snapshot.IsLive)
             {
@@ -49,6 +51,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 spraying = snapshot.ButtonDown;
                 // Twisting the phone 120° either way goes once round the colour wheel
                 targetHue = snapshot.Gamma is float gamma && float.IsFinite(gamma) ? gamma / 120f : t * 0.05f;
+                picked = snapshot.ChosenColour;
 
                 if (snapshot.LinearAccelerationMagnitude() > ShakeToWipe && t - _lastShake > WipeSeconds + 0.4f)
                 {
@@ -84,7 +87,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 _hue += dh * (1f - MathF.Exp(-dt * 10f));
             }
 
-            var paintColour = Rgb.FromHsv(_hue, 1f, 1f);
+            var paintColour = picked ?? Rgb.FromHsv(_hue, 1f, 1f);
             var cursorColour = Rgb.Lerp(colours["Cursor"], paintColour, 0.55f);
             var hand = control.Hand;
             var wetDecay = MathF.Exp(-dt / WetDrySeconds * 3f);

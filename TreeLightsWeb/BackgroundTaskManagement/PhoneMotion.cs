@@ -23,6 +23,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private long _updated = long.MinValue / 2;
         private bool _buttonDown;
         private int _buttonPresses;
+        private Rgb? _chosenColour;
 
         /// <summary>Gives control of the motion stream to <paramref name="connectionId"/> (the phone starting the animation).</summary>
         public void Claim(string connectionId)
@@ -43,6 +44,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 {
                     _ownerConnectionId = null;
                     _buttonDown = false;
+                    _chosenColour = null;
                 }
             }
         }
@@ -94,6 +96,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             }
         }
 
+        /// <summary>
+        /// Records a colour picked on the phone's screen by <paramref name="connectionId"/> (null to go back to the effect's own
+        /// way of choosing it). Ignored unless it owns the motion stream.
+        /// </summary>
+        public void SetColour(string connectionId, Rgb? colour)
+        {
+            lock (_lock)
+            {
+                if (_ownerConnectionId != null && _ownerConnectionId != connectionId)
+                {
+                    return;
+                }
+                _chosenColour = colour;
+            }
+        }
+
         public PhoneMotionSnapshot Read()
         {
             lock (_lock)
@@ -106,20 +124,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     secondsSinceUpdate,
                     _ownerConnectionId != null,
                     live && _buttonDown,
-                    _buttonPresses);
+                    _buttonPresses,
+                    _chosenColour);
             }
         }
     }
 
     /// <summary>
     /// A point-in-time snapshot of the phone's accelerometer and optional orientation readings, plus its on-screen button:
-    /// whether it's held now, and how many times it's been pressed in total (compare with an earlier count to spot taps).
+    /// whether it's held now, and how many times it's been pressed in total (compare with an earlier count to spot taps), and
+    /// any colour picked on its screen.
     /// </summary>
     public readonly record struct PhoneMotionSnapshot(
         float AccelX, float AccelY, float AccelZ,
         float? Alpha, float? Beta, float? Gamma,
         double SecondsSinceUpdate, bool HasOwner,
-        bool ButtonDown = false, int ButtonPresses = 0)
+        bool ButtonDown = false, int ButtonPresses = 0, Rgb? ChosenColour = null)
     {
         /// <summary>Whether the owning phone is actively sending readings (it stops when paused, stopped or closed).</summary>
         public bool IsLive => HasOwner && SecondsSinceUpdate < 2.0;

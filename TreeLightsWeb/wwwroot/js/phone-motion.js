@@ -182,8 +182,10 @@
          * let go when it's lifted, slides off or is cancelled. Adds the 'pressed' class while held.
          * @param {HTMLElement} element
          * @param {function(boolean):void} [onChange] - Called with true when pressed and false when let go.
+         * @param {string} [ignoreSelector] - Presses starting on something inside the element that matches this (such as other
+         *     buttons on top of it) don't count.
          */
-        bindHoldButton(element, onChange = () => {}) {
+        bindHoldButton(element, onChange = () => {}, ignoreSelector = null) {
             let held = false;
             const set = down => {
                 if (held === down) return;
@@ -194,6 +196,7 @@
             };
             element.addEventListener('pointerdown', e => {
                 if (element.disabled) return;
+                if (ignoreSelector && e.target.closest?.(ignoreSelector)) return;
                 e.preventDefault();
                 element.setPointerCapture?.(e.pointerId);
                 set(true);
@@ -203,6 +206,14 @@
             }
             element.addEventListener('contextmenu', e => e.preventDefault());
             return () => set(false);
+        }
+
+        /** Tells the tree a colour picked on the screen (#RRGGBB), or null to stop using one. */
+        setColour(colour) {
+            if (!this._running) return;
+            if (this.connection.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke('SetPhoneColour', colour || null).catch(() => {});
+            }
         }
 
         destroy() {
