@@ -424,21 +424,40 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             if (_bricks.Count > 0) AssignLights();
         }
 
-        /// <summary>Which brick (if any) each light belongs to, leaving a thin gap round each brick so they're told apart.</summary>
+        /// <summary>
+        /// Which brick (if any) each light belongs to, leaving a thin gap between bricks so they're told apart. Every light
+        /// facing the front in a row's band of height belongs to one of its bricks (the end ones take in any lights beyond
+        /// the court's sides, as the tree isn't a perfect cone), and every light in the tip, front or back, to the top brick.
+        /// </summary>
         private void AssignLights()
         {
             _ledBrick = new int[tree.Count];
             for (var i = 0; i < tree.Count; i++)
             {
                 _ledBrick[i] = -1;
-                if (_ledFront.Length != tree.Count || _ledFront[i] <= 0f) continue;
+                if (_ledFront.Length != tree.Count) continue;
+                var x = _ledX[i];
+                var z = _ledZ[i];
                 for (var k = 0; k < _bricks.Count; k++)
                 {
                     var brick = _bricks[k];
-                    var gapX = (brick.Right - brick.Left) * 0.06f;
+                    if (brick.IsTip)
+                    {
+                        if (z > brick.Bottom + tree.ZMax * 0.015f)
+                        {
+                            _ledBrick[i] = k;
+                            break;
+                        }
+                        continue;
+                    }
+                    if (_ledFront[i] <= 0f) continue;
                     var gapZ = (brick.Top - brick.Bottom) * 0.08f;
-                    if (_ledX[i] > brick.Left + gapX && _ledX[i] < brick.Right - gapX &&
-                        _ledZ[i] > brick.Bottom + gapZ && _ledZ[i] < brick.Top - gapZ)
+                    if (z <= brick.Bottom + gapZ || z >= brick.Top - gapZ) continue;
+                    // A gap only between neighbouring bricks, not at the ends of a row
+                    var gapX = (brick.Right - brick.Left) * 0.06f;
+                    var isLeftEnd = !_bricks.Any(o => !o.IsTip && o.Bottom == brick.Bottom && o.Right <= brick.Left + 1e-4f);
+                    var isRightEnd = !_bricks.Any(o => !o.IsTip && o.Bottom == brick.Bottom && o.Left >= brick.Right - 1e-4f);
+                    if ((isLeftEnd || x > brick.Left + gapX) && (isRightEnd || x < brick.Right - gapX))
                     {
                         _ledBrick[i] = k;
                         break;
@@ -446,6 +465,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 }
             }
         }
+
+        /// <summary>How much of a light shows from the front: the tip's thin enough to see right through, so all of it shows.</summary>
+        private float Visible(int i) => _ledZ[i] > _courtTop ? MathF.Max(_ledFront[i], 0.6f) : _ledFront[i];
 
         private void Draw(float t, ColourBuffer frame)
         {
@@ -467,7 +489,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             for (var i = 0; i < tree.Count; i++)
             {
-                var front = _ledFront[i];
+                var front = Visible(i);
                 if (front <= 0f) continue;
                 var x = _ledX[i];
                 var z = _ledZ[i];
