@@ -1,0 +1,178 @@
+// The shared page for phone-controlled animations (Views/Home/PhoneEffect.cshtml): streams this phone's orientation and
+// accelerometer to the tree with PhoneMotionSensor. Once started, the whole screen is a hold-down button (apart from the
+// controls along the top), with a small preview in the middle. Permission to use the motion sensors is only requested when
+// the user taps Start.
+(() => {
+    const page = document.querySelector('.phone-effect');
+    const startUrl = page.dataset.startUrl;
+    const preview = page.dataset.preview;
+    const startBtn = document.getElementById('startBtn');
+    const recenterBtn = document.getElementById('recenterBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const actionBtn = document.getElementById('actionBtn');
+    const actionLabel = document.getElementById('actionLabel');
+    const status = document.getElementById('status');
+    const touchArea = document.getElementById('touchArea');
+    const touchStatus = document.getElementById('touchStatus');
+    const swatches = document.querySelectorAll('.paint-swatch');
+    const readout = document.getElementById('readout');
+
+    const baseLabel = actionLabel.textContent;
+    let held = false;
+    let heldSince = 0;
+    let latest = null;
+    let pickedColour = '';
+
+    const swingG = r => {
+        const mag = Math.hypot(r.x, r.y, r.z);
+        return mag > 0.5 ? Math.abs(mag - 9.81) / 9.81 : 0;
+    };
+
+    // What the big button shows for each animation
+    const previews = {
+        // The paint colour, from how far the phone is twisted (the same as the tree works it out)
+        paint(r) {
+            if (r.gamma === null && !pickedColour) return;
+            const hue = (((r.gamma / 120) % 1) + 1) % 1 * 360;
+            const colour = pickedColour || `hsl(${hue.toFixed(0)}, 100%, 50%)`;
+            actionBtn.style.background = `radial-gradient(circle at 35% 30%, #ffffff 0%, ${colour} 55%)`;
+            actionBtn.style.setProperty('--glow', colour);
+            readout.textContent = pickedColour
+                ? `Shake: ${swingG(r).toFixed(1)} g`
+                : `Twist: ${(r.gamma ?? 0).toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
+        },
+        // How charged the spell is
+        wand: r => showCharge(r, '185, 140, 255', 1400),
+        rocket: r => showCharge(r, '255, 140, 40', 1200),
+        lightning: r => showCharge(r, '150, 170, 255', 1500),
+        game: r => { readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`; },
+        // Water spraying while held
+        hose(r) {
+            actionBtn.style.setProperty('--glow', 'rgba(30, 144, 255, 0.9)');
+            actionBtn.style.background = held
+                ? 'radial-gradient(circle at 35% 30%, #ffffff 0%, #1e90ff 60%)'
+                : '';
+        },
+    };
+
+    // Shows how charged the button is (held for chargeMs is fully charged) as a growing glow and a percentage
+    function showCharge(r, rgb, chargeMs) {
+        const charge = held ? Math.min(1, (performance.now() - heldSince) / chargeMs) : 0;
+        actionLabel.textContent = held ? `${Math.round(charge * 100)}%` : baseLabel;
+        const colour = `rgba(${rgb}, ${(0.4 + 0.6 * charge).toFixed(2)})`;
+        actionBtn.style.setProperty('--glow', colour);
+        actionBtn.style.boxShadow = held ? `0 0 ${(10 + 40 * charge).toFixed(0)}px ${(4 + 16 * charge).toFixed(0)}px ${colour}` : '';
+        readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`;
+    }
+
+    // For a game: shows the score from the tree a few times a second
+    const gamePanel = document.getElementById('gamePanel');
+    const roundSeconds = 45;
+    let gameTimer = null;
+    let clockTimer = null;
+    let lastGame = null;
+    let lastGameAt = 0;
+    const showGame = async () => {
+        try {
+            lastGame = await sensor.connection.invoke('GetPhoneGame');
+            lastGameAt = performance.now();
+            document.getElementById('gameScore').textContent = lastGame.score;
+            document.getElementById('gameBest').textContent = lastGame.best;
+            document.getElementById('gameMessage').textContent =
+                lastGame.state === 'over' ? `${lastGame.message} Tap to play again.` : lastGame.message;
+            showClock();
+        } catch { /* (try again next time) */ }
+    };
+    // The countdown to the end of the round, ticking smoothly between updates from the tree
+    const showClock = () => {
+        if (!lastGame) return;
+        const timeEl = document.getElementById('gameTime');
+        const bar = document.getElementById('gameTimeBar');
+        let left = lastGame.secondsLeft;
+        if (lastGame.state === 'playing') left = Math.max(0, left - (performance.now() - lastGameAt) / 1000);
+        if (lastGame.state === 'countdown') {
+            timeEl.textContent = 'Ready…';
+        } else if (lastGame.state === 'over') {
+            timeEl.textContent = 'Time!';
+        } else {
+            const whole = Math.ceil(left);
+            timeEl.textContent = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+        }
+        const fraction = lastGame.state === 'countdown' ? 1 : left / roundSeconds;
+        bar.style.width = `${(fraction * 100).toFixed(1)}%`;
+        bar.className = 'progress-bar ' + (left <= 5 ? 'bg-danger' : left <= 15 ? 'bg-warning' : 'bg-success');
+        timeEl.classList.toggle('text-danger', lastGame.state === 'playing' && left <= 5);
+    };
+    const watchGame = running => {
+        if (!gamePanel) return;
+        gamePanel.hidden = !running;
+        clearInterval(gameTimer);
+        clearInterval(clockTimer);
+        gameTimer = running ? setInterval(showGame, 250) : null;
+        clockTimer = running ? setInterval(showClock, 100) : null;
+    };
+
+    const sensor = new PhoneMotionSensor({
+        includeOrientation: true,
+        onStatus: message => {
+            status.textContent = message;
+            if (touchStatus) touchStatus.textContent = message;
+        },
+        onReading: reading => {
+            latest = reading;
+            previews[preview]?.(reading);
+        },
+    });
+
+    // Anywhere on the screen is the button, except the controls along the top
+    sensor.bindHoldButton(touchArea, down => {
+        held = down;
+        if (down) heldSince = performance.now();
+        if (navigator.vibrate) navigator.vibrate(down ? 15 : 8);
+        if (!down && latest) previews[preview]?.(latest);
+    }, '.no-press');
+
+    // Picking a paint colour on the screen (or going back to choosing it by twisting the phone)
+    swatches.forEach(swatch => swatch.addEventListener('click', () => {
+        pickedColour = swatch.dataset.colour;
+        swatches.forEach(s => s.classList.toggle('selected', s === swatch));
+        sensor.setColour(pickedColour);
+        previews[preview]?.(latest ?? { x: 0, y: 9.81, z: 0, alpha: null, beta: null, gamma: null });
+    }));
+
+    const setRunning = running => {
+        startBtn.disabled = running;
+        touchArea.hidden = !running;
+        watchGame(running);
+        if (running && pickedColour) sensor.setColour(pickedColour);
+    };
+
+    startBtn.addEventListener('click', async () => {
+        startBtn.disabled = true;
+        const started = await sensor.start();
+        if (!started) {
+            startBtn.disabled = false;
+            return;
+        }
+        setRunning(true);
+        touchStatus.textContent = recenterBtn
+            ? "Point the top of your phone at the tree. Tap Recenter while pointing straight at it if the aim feels off."
+            : "";
+        fetch(startUrl).catch(err => {
+            status.textContent = "Couldn't start the animation on the tree: " + err;
+        });
+    });
+
+    recenterBtn?.addEventListener('click', () => {
+        sensor.recenter();
+        touchStatus.textContent = "Recentered! Straight ahead now points at the tree.";
+    });
+
+    stopBtn.addEventListener('click', () => {
+        sensor.stop();
+        setRunning(false);
+        fetch('/Home/Stop', { method: 'POST' }).catch(() => {});
+    });
+
+    window.addEventListener('pagehide', () => sensor.destroy());
+})();

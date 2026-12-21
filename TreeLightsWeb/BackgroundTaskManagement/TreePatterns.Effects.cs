@@ -121,6 +121,42 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 tree => new LightsaberEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(LightsaberColours)),
                 nameof(Lightsaber));
 
+        /// <summary>Point the phone like a spray can and hold its button to paint the tree; twist it to change colour, shake to wipe.</summary>
+        public ValueTask SprayPaint(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new SprayPaintEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(SprayPaintColours)),
+                nameof(SprayPaint));
+
+        /// <summary>Point the phone like a wand: a glowing orb follows it, and holding then letting go of its button fires a burst.</summary>
+        public ValueTask MagicWand(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new MagicWandEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(MagicWandColours)),
+                nameof(MagicWand));
+
+        /// <summary>Put out a burning tree by pointing the phone like a hose and holding its button.</summary>
+        public ValueTask Firefighter(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new FirefighterEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(FirefighterColours)),
+                nameof(Firefighter));
+
+        /// <summary>Fireworks launched from the base to wherever the phone points, when its button's tapped or held and let go.</summary>
+        public ValueTask RocketLauncher(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new RocketLauncherEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(RocketLauncherColours)),
+                nameof(RocketLauncher));
+
+        /// <summary>Lightning that strikes wherever the phone points, when its button's tapped or held and let go.</summary>
+        public ValueTask LightningStrike(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new LightningStrikeEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(LightningStrikeColours)),
+                nameof(LightningStrike));
+
+        /// <summary>A shooting game: point the phone at targets on the tree and tap its button to blast them.</summary>
+        public ValueTask TargetPractice(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new TargetPracticeEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(TargetPracticeColours)),
+                nameof(TargetPractice));
+
         /// <summary>
         /// For the Configuration page: shows which side is set as the front, following the slider as it's moved, so it can
         /// be turned to face the room.

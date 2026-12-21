@@ -166,6 +166,56 @@
             this.onStatus("Stopped.");
         }
 
+        /**
+         * Tells the tree the page's on-screen button has been pressed (true) or let go (false).
+         * Only does anything while streaming.
+         */
+        setButton(down) {
+            if (!this._running) return;
+            if (this.connection.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke('SetPhoneButton', !!down).catch(() => {});
+            }
+        }
+
+        /**
+         * Makes an element behave as a hold-down button for the tree: pressed while a finger (or mouse button) is on it,
+         * let go when it's lifted, slides off or is cancelled. Adds the 'pressed' class while held.
+         * @param {HTMLElement} element
+         * @param {function(boolean):void} [onChange] - Called with true when pressed and false when let go.
+         * @param {string} [ignoreSelector] - Presses starting on something inside the element that matches this (such as other
+         *     buttons on top of it) don't count.
+         */
+        bindHoldButton(element, onChange = () => {}, ignoreSelector = null) {
+            let held = false;
+            const set = down => {
+                if (held === down) return;
+                held = down;
+                element.classList.toggle('pressed', down);
+                this.setButton(down);
+                onChange(down);
+            };
+            element.addEventListener('pointerdown', e => {
+                if (element.disabled) return;
+                if (ignoreSelector && e.target.closest?.(ignoreSelector)) return;
+                e.preventDefault();
+                element.setPointerCapture?.(e.pointerId);
+                set(true);
+            });
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+                element.addEventListener(type, () => set(false));
+            }
+            element.addEventListener('contextmenu', e => e.preventDefault());
+            return () => set(false);
+        }
+
+        /** Tells the tree a colour picked on the screen (#RRGGBB), or null to stop using one. */
+        setColour(colour) {
+            if (!this._running) return;
+            if (this.connection.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke('SetPhoneColour', colour || null).catch(() => {});
+            }
+        }
+
         destroy() {
             this.stop();
             if (this._ownsConnection && this.connection) {
