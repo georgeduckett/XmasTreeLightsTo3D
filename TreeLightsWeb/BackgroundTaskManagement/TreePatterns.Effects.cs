@@ -157,6 +157,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 tree => new TargetPracticeEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(TargetPracticeColours)),
                 nameof(TargetPractice));
 
+        /// <summary>A bat-and-ball game on the front of the tree: point the phone to move the paddle and knock out the bricks.</summary>
+        public ValueTask BrickBreaker(WledTreeClient client, CancellationToken cancellationToken) =>
+            RunEffect(client, cancellationToken,
+                tree => new BrickBreakerEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(BrickBreakerColours)),
+                nameof(BrickBreaker));
+
         /// <summary>
         /// For the Configuration page: shows which side is set as the front, following the slider as it's moved, so it can
         /// be turned to face the room.

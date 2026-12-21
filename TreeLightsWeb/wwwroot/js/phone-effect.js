@@ -46,6 +46,8 @@
         rocket: r => showCharge(r, '255, 140, 40', 1200),
         lightning: r => showCharge(r, '150, 170, 255', 1500),
         game: r => { readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`; },
+        // (Brick Breaker: the paddle follows where the phone points, so there's nothing more to show)
+        bricks: () => { },
         // Water spraying while held
         hose(r) {
             actionBtn.style.setProperty('--glow', 'rgba(30, 144, 255, 0.9)');
@@ -83,11 +85,22 @@
             showClock();
         } catch { /* (try again next time) */ }
     };
-    // The countdown to the end of the round, ticking smoothly between updates from the tree
+    // The countdown to the end of the round, ticking smoothly between updates from the tree (or, for a game played with
+    // lives, the lives left and how much of the level's cleared)
     const showClock = () => {
         if (!lastGame) return;
         const timeEl = document.getElementById('gameTime');
         const bar = document.getElementById('gameTimeBar');
+        const levelEl = document.getElementById('gameLevel');
+        if (lastGame.lives !== null && lastGame.lives !== undefined) {
+            timeEl.textContent = lastGame.state === 'over' ? 'Game over' : '♥'.repeat(Math.max(0, lastGame.lives)) || '♡';
+            timeEl.classList.toggle('text-danger', lastGame.state !== 'over');
+            bar.style.width = `${((lastGame.progress ?? 0) * 100).toFixed(1)}%`;
+            bar.className = 'progress-bar bg-info';
+            levelEl.hidden = !lastGame.level;
+            levelEl.textContent = `Level ${lastGame.level} · ${Math.round((lastGame.progress ?? 0) * 100)}% cleared`;
+            return;
+        }
         let left = lastGame.secondsLeft;
         if (lastGame.state === 'playing') left = Math.max(0, left - (performance.now() - lastGameAt) / 1000);
         if (lastGame.state === 'countdown') {

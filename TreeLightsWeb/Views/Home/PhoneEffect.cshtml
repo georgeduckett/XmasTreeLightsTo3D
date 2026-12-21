@@ -40,13 +40,14 @@
         }
     </div>
 
-    @if (Model.Preview == "game")
+    @if (Model.IsGame)
     {
         <div id="gamePanel" class="mx-auto mt-3 p-3 rounded-3" style="max-width:320px;background:rgba(255,255,255,0.08)">
             <div class="display-3 fw-bold font-monospace" id="gameTime">0:45</div>
             <div class="progress my-2" style="height:8px">
                 <div id="gameTimeBar" class="progress-bar bg-success" style="width:100%"></div>
             </div>
+            <div class="small opacity-75" id="gameLevel" hidden></div>
             <div class="fs-4">Score: <strong id="gameScore">0</strong></div>
             <div class="small opacity-75">Best: <span id="gameBest">0</span></div>
             <div class="fw-semibold mt-2" id="gameMessage">&nbsp;</div>
