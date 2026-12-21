@@ -8,7 +8,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// court, with its sloping sides as the walls. Rows of bricks are stacked in the upper part (in the shape of the tree),
     /// and a paddle runs along the bottom, following where the phone points left and right. A tap launches the ball; each
     /// brick it knocks out scores (more for several in a row before the ball comes back to the paddle), and the ball speeds
-    /// up a little with each one. Where the ball lands on the paddle sets the angle it goes back up at. Miss the ball and you
+    /// up a little with each one (and starts slow again with each new ball). Where the ball lands on the paddle sets the
+    /// angle it goes back up at. Miss the ball and you
     /// lose one of <see cref="StartingLives"/> lives; clear every brick for the next level (another row, and a faster ball).
     /// The phone's page shows the score, lives and best score (see <see cref="PhoneGameStatus"/>). With no phone connected it
     /// plays itself. Only the lights facing the front are used, so everything's seen flat on.
@@ -170,15 +171,21 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
             AssignLights();
 
-            _speed = tree.ZMax * (0.55f + 0.06f * (_level - 1));
             _combo = 0;
             Enter(State.Serve, t, _level == 1
                 ? (_trigger.IsLive ? "Tap to launch the ball!" : "Watch the demo, or start it on your phone")
                 : $"Level {_level}! Tap to launch.");
         }
 
+        /// <summary>
+        /// How fast each ball starts on the current level: slow enough on the first that it's easy to get going while the
+        /// bricks are still low (so the ball comes back quickly), a little faster each level after.
+        /// </summary>
+        private float StartSpeed => tree.ZMax * MathF.Min(0.32f + 0.04f * (_level - 1), 0.6f);
+
         private void Serve(float t)
         {
+            _speed = StartSpeed;
             // Up and off to one side, so it doesn't just bounce straight up and down
             var angle = (_sparks.Random.NextSingle() < 0.5f ? -1f : 1f) * (0.35f + 0.25f * _sparks.Random.NextSingle());
             _velocity = new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * _speed;
@@ -304,7 +311,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 var points = 10 * _level * Math.Min(_combo, 5);
                 _score += points;
                 _message = $"+{points}" + (_combo > 1 ? $" (x{Math.Min(_combo, 5)})" : "");
-                _speed = MathF.Min(_speed * 1.025f, tree.ZMax * 1.3f);
+                _speed = MathF.Min(_speed * 1.015f, tree.ZMax * 0.9f);
                 _velocity = Vector2.Normalize(_velocity) * _speed;
                 _sparks.Burst(OnTree((brick.Left + brick.Right) / 2, (brick.Bottom + brick.Top) / 2), brick.Colour, null, 0f, 0.35f);
 
