@@ -184,3 +184,51 @@
     .led-repair #treeMap { max-width: 280px; }
     .led-repair .map-card { position: static; }
 }
+
+.led-repair .marker-nudge {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+}
+
+.led-repair .marker-nudge.d-none {
+    display: none;
+}
+
+.led-repair .marker-number {
+    min-width: 4.5rem;
+    text-align: center;
+}
+
+.led-repair .cut-callout {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    border: 2px solid #212529;
+    border-radius: .5rem;
+    background: #fffbe6;
+}
+
+.led-repair .cut-target {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.led-repair .cut-icon {
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.led-repair .cut-main {
+    font-size: 1.25rem;
+}
+
+.led-repair .cut-sub {
+    color: #495057;
+}
+
+.led-repair .legend i.square {
+    border-radius: 2px;
+    box-shadow: 0 0 0 2px var(--ring);
+}

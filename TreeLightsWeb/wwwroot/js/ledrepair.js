@@ -19,9 +19,10 @@
         findMode: 'guided',
         search: null,          // the yes/no questions: { lo, hi, history: [{ lo, hi }] } (the first failed LED is in lo..hi; hi = ledCount means none)
         manualIndex: 0,
-        lastWorking: null,     // the last working LED (-1 if even LED 0 doesn't work), once found
+        lastWorking: null,     // the last working LED, the one blinking (-1 if even LED 0 doesn't work), once found
         allWorking: false,     // every LED's working (nothing to fix)
-        cutCount: 1,           // how many LEDs have been cut out: 1 (the first failed one), then 2 (and the one before it)
+        cutCount: 1,           // how many LEDs to cut out, from the blinking one: 1 (just it) or 2 (and the next one)
+        secondCut: false,      // the LEDs after the join still didn't work, so the next one's being cut out too
         checked: null,         // what the check found: 'good' | 'further'
         removeFirst: null,     // step 4's inputs, if changed by hand (otherwise from what was found)
         removeCount: null,
@@ -44,11 +45,12 @@
     }
 
     const found = () => state.lastWorking !== null;
-    // The LEDs to cut out / that were cut out: the first failed LED, then also the one before it
-    const cutFirst = () => state.cutCount === 1 ? state.lastWorking + 1 : state.lastWorking;
+    // The LEDs to cut out / that were cut out: the blinking (last working) LED, and maybe the next one (just LED 0 if it's failed)
+    const cutFirst = () => Math.max(0, state.lastWorking);
+    const cutCountNow = () => state.lastWorking < 0 ? 1 : state.cutCount;
     const suggestedRemoveFirst = () => found() ? Math.max(0, cutFirst()) : null;
     const removeFirst = () => state.removeFirst ?? suggestedRemoveFirst();
-    const removeCount = () => state.removeCount ?? state.cutCount;
+    const removeCount = () => state.removeCount ?? cutCountNow();
 
     // ---- Helpers
 
@@ -121,9 +123,12 @@
     function renderTreeStatus() {
         $('treeStatus').classList.toggle('d-none', !showing);
         if (!showing) return;
-        $('treeStatusText').textContent = showing.mode === 'Marker'
-            ? `On the tree: LED ${showing.index} blinking white, steady green before it and steady red after it.`
+        const marker = showing.mode === 'Marker';
+        $('treeStatusText').textContent = marker
+            ? 'On the tree: one LED blinking white, steady green before it and steady red after it.'
             : 'On the tree: the whole string, changing colour every couple of seconds.';
+        $('markerNudge').classList.toggle('d-none', !marker);
+        if (marker) $('markerNumber').textContent = `LED ${showing.index}`;
     }
 
     // The LED the map circles: the one blinking on the tree, or the one the current step is about
@@ -132,6 +137,37 @@
         if (state.step === 1) return state.findMode === 'guided' ? searchMid() : state.manualIndex;
         if (found()) return Math.max(0, state.lastWorking);
         return null;
+    }
+
+    // The LEDs being cut out (circled on the map in steps 2 and 3)
+    function mapCut() {
+        if (!found() || (state.step !== 2 && state.step !== 3)) return [];
+        return Array.from({ length: cutCountNow() }, (_, i) => cutFirst() + i);
+    }
+
+    // Moves the blinking LED (the −1 / +1 buttons and the arrow keys). Once the failed LED's been found, that changes which
+    // LED is taken as the last working one (and so which is cut out); before then it's the "find it myself" marker.
+    function nudgeMarker(by) {
+        if (state.step === 1 && !found()) {
+            if (state.findMode === 'guided') {
+                // (Leaves the questions for moving it by hand, from where they'd got to)
+                state.manualIndex = showing?.mode === 'Marker' ? showing.index : searchMid();
+                state.findMode = 'manual';
+            }
+            setManual(state.manualIndex + by, true);
+            render();
+            return;
+        }
+        if (found() && !state.secondCut) {
+            state.lastWorking = clampLed(Math.max(0, state.lastWorking) + by);
+            state.manualIndex = state.lastWorking;
+            state.removeFirst = null;
+            save();
+            showMarker(state.lastWorking, true);
+            render();
+            return;
+        }
+        if (showing?.mode === 'Marker') showMarker(showing.index + by, true);
     }
 
     // ---- Step 1: finding the last working LED
@@ -188,6 +224,7 @@
         state.lastWorking = state.allWorking ? null : index;
         state.manualIndex = Math.max(0, index);
         state.cutCount = 1;
+        state.secondCut = false;
         state.checked = null;
         state.removeFirst = state.removeCount = null;
         state.applied = null;
@@ -259,8 +296,9 @@
                 el('div', { class: 'mt-2' }, el('button', { type: 'button', class: 'btn btn-dark', onclick: () => go(2) }, 'Next: cut out LED 0')));
         } else if (found()) {
             setResult(result, 'success',
-                el('div', {}, el('b', {}, `Found it: LED ${state.lastWorking + 1} has failed. `),
-                    `LED ${state.lastWorking} is the last one working (it's blinking on the tree now).`),
+                el('div', {}, el('b', {}, `Found it: LED ${state.lastWorking} is the last one working `),
+                    `(it's blinking on the tree now), and LED ${state.lastWorking + 1} is the first that's failed. ` +
+                    'If the blinking LED isn\'t quite right, move it with −1 / +1.'),
                 el('div', { class: 'mt-2' }, el('button', { type: 'button', class: 'btn btn-dark', onclick: () => go(2) }, 'Next: cut it out')));
         }
     }
@@ -269,28 +307,42 @@
 
     function renderCut() {
         $('cutNeedsFind').classList.toggle('d-none', found());
-        $('cutSecond').classList.toggle('d-none', !(found() && state.cutCount === 2));
-        document.querySelectorAll('[data-show="cutMarker"]').forEach(b => b.disabled = !found() || state.lastWorking < 0);
-        let which = 'the failed LED', where = '';
-        if (found()) {
-            if (state.cutCount === 1) {
-                which = `LED ${state.lastWorking + 1}`;
-                where = state.lastWorking < 0
-                    ? 'It\'s the first LED on the string, the one nearest the controller.'
-                    : `It's the LED just after the blinking one (LED ${state.lastWorking}), following the wire: the first one that isn't steady red.`;
-            } else {
-                which = `LED ${state.lastWorking}`;
-                where = `It's the blinking LED itself, the one just before your join.`;
-            }
+        $('cutCallout').classList.toggle('d-none', !found());
+        if (!found()) return;
+        const k = state.lastWorking;
+        const main = $('cutMain'), sub = $('cutSub');
+        document.querySelectorAll('[data-show="cutMarker"]').forEach(b => b.classList.toggle('d-none', k < 0));
+        $('cutNextOption').classList.toggle('d-none', k < 0 || state.secondCut);
+        $('cutNext').checked = state.cutCount === 2;
+        $('cutNextLabel').textContent = `Also cut out the next LED (LED ${k + 1}): the sure fix, as either could be the faulty one.`;
+        if (k < 0) {
+            main.replaceChildren('Cut out ', el('b', {}, 'LED 0'), ', the first LED on the string.');
+            sub.textContent = 'It\'s the one nearest the controller. (It can\'t blink, as it\'s not working.)';
+        } else if (state.secondCut) {
+            main.replaceChildren('Now also cut out ', el('b', {}, 'the LED just after your join'), ` (it was LED ${k + 1}).`);
+            sub.textContent = k >= 1
+                ? `The blinking LED (LED ${k - 1}) is the one just before your join; cut out the LED just after the join.`
+                : 'It\'s the LED just after your join.';
+        } else if (state.cutCount === 2) {
+            main.replaceChildren('Cut out ', el('b', {}, 'the blinking white LED'), ` (LED ${k}) `, el('b', {}, 'and the next one'), ` (LED ${k + 1}).`);
+            sub.textContent = 'The next one is the LED after it along the wire: the first that isn\'t steady red.';
+        } else {
+            main.replaceChildren('Cut out ', el('b', {}, 'the blinking white LED'), ` (LED ${k}).`);
+            sub.textContent = 'The LEDs before it are steady green; the ones after it are steady red (or flickering, from the failed one on).';
         }
-        document.querySelectorAll('[data-text="cutWhich"]').forEach(e => e.textContent = which);
-        document.querySelectorAll('[data-text="cutFind"]').forEach(e => e.textContent = where);
+    }
+
+    function setCutNext(on) {
+        state.cutCount = on ? 2 : 1;
+        state.removeFirst = state.removeCount = null;
+        save();
+        render();
     }
 
     // ---- Step 3: checking it
 
     // The LED just before the join
-    const beforeJoin = () => found() ? (state.cutCount === 1 ? state.lastWorking : state.lastWorking - 1) : null;
+    const beforeJoin = () => found() && state.lastWorking >= 1 ? state.lastWorking - 1 : null;
 
     function renderCheck() {
         const before = beforeJoin();
@@ -315,11 +367,11 @@
             return;
         }
         if (state.cutCount === 1 && state.lastWorking >= 0) {
-            // The fault wasn't the first failed LED, so it was the last working one (it lit, but didn't pass the signal on)
+            // The fault wasn't the blinking LED, so it was the next one (it wasn't taking the signal in)
             state.cutCount = 2;
+            state.secondCut = true;
             state.removeFirst = state.removeCount = null;
             save();
-            showMarker(state.lastWorking);
             go(2);
             return;
         }
@@ -586,12 +638,22 @@
         ctx.beginPath(); ctx.arc(x, y, 19, 0, 2 * Math.PI); ctx.stroke();
         ctx.setLineDash([]);
 
+        // The LEDs being cut out: an orange square round each
+        const cut = mapCut().filter(i => i >= 0 && i < points.length);
+        ctx.strokeStyle = '#ff922b';
+        ctx.lineWidth = 2;
+        for (const i of cut) {
+            const c = points[i];
+            ctx.strokeRect(sx(c) - 8, sy(c) - 8, 16, 16);
+        }
+
         const up = Math.round(100 * (p.z - minZ) / Math.max(0.01, maxZ - minZ));
         const side = Math.abs(p.across) < maxAcross * 0.25 ? 'middle' : p.across < 0 ? 'left' : 'right';
         const facing = p.depth >= 0 ? 'on the front' : 'round the back';
         caption.replaceChildren(el('b', {}, `LED ${marked}`),
             ` is about ${up}% of the way up, ${facing}, ${side === 'middle' ? 'near the middle' : `towards the ${side}`}` +
-            (p.depth < 0 ? ' (dashed circle: it\'s behind the tree from here).' : '.'));
+            (p.depth < 0 ? ' (dashed circle: it\'s behind the tree from here).' : '.'),
+            cut.length ? el('div', { class: 'mt-1' }, el('span', { style: 'color:#e8590c' }, '■ '), `Cutting out ${range(cut[0], cut.length)}.`) : null);
     }
 
     window.addEventListener('resize', drawMap);
@@ -605,8 +667,9 @@
         if (step === 1) {
             if (state.findMode === 'guided') { ensureSearch(); if (!searchDone()) showMarker(searchMid()); }
             else showMarker(state.manualIndex);
-        } else if (step === 2 && found() && state.lastWorking >= 0) {
-            showMarker(state.lastWorking);
+        } else if (step === 2 && found()) {
+            if (state.secondCut && beforeJoin() !== null) showMarker(beforeJoin());
+            else if (!state.secondCut && state.lastWorking >= 0) showMarker(state.lastWorking);
         }
         render();
         document.querySelector('.repair-steps').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -614,8 +677,8 @@
 
     function renderSteps() {
         const summaries = {
-            1: state.allWorking ? 'All working' : found() ? `LED ${state.lastWorking + 1} failed` : '',
-            2: found() ? range(Math.max(0, cutFirst()), state.cutCount) : '',
+            1: state.allWorking ? 'All working' : found() ? (state.lastWorking < 0 ? 'LED 0 failed' : `Last working: LED ${state.lastWorking}`) : '',
+            2: found() ? range(cutFirst(), cutCountNow()) : '',
             3: state.checked === 'good' ? 'All working' : state.checked === 'further' ? 'Another fault' : '',
             4: state.applied ? `${state.applied.ledCount} LEDs now` : '',
         };
@@ -654,9 +717,11 @@
     document.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => {
         const what = b.dataset.show;
         if (what === 'whole') showWhole();
-        else if (what === 'cutMarker') showMarker(Math.max(0, state.lastWorking));
+        else if (what === 'cutMarker') showMarker(state.secondCut ? (beforeJoin() ?? 0) : Math.max(0, state.lastWorking));
         else if (what === 'joinMarker') showMarker(beforeJoin());
     }));
+    document.querySelectorAll('[data-marker-nudge]').forEach(b => b.addEventListener('click', () => nudgeMarker(Number(b.dataset.markerNudge))));
+    $('cutNext').addEventListener('change', e => setCutNext(e.target.checked));
     $('stopPattern').addEventListener('click', quietly(async () => {
         await request('POST', '/LedRepair/Stop');
         showing = null;
@@ -698,15 +763,18 @@
     // Keys: Y / N answer the question, ← / → move the marker (Shift for ten), when not typing in a box
     document.addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        const typing = e.target.matches('input:not([type=range]), textarea, select');
+        const typing = e.target.matches('input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select');
+        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!typing || e.target.id === 'manualIndex')
+            && (showing?.mode === 'Marker' || (state.step === 1 && state.findMode === 'manual' && !found()))) {
+            e.preventDefault();
+            nudgeMarker((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
+            return;
+        }
         if (state.step !== 1) return;
-        if (state.findMode === 'guided' && !typing) {
+        if (state.findMode === 'guided' && !typing && !found()) {
             if (e.key === 'y' || e.key === 'Y') { e.preventDefault(); if (!$('answerYes').disabled) answer(true); }
             else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); if (!$('answerNo').disabled) answer(false); }
             else if (e.key === 'Backspace') { e.preventDefault(); searchBack(); }
-        } else if (state.findMode === 'manual' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && (!typing || e.target.id === 'manualIndex')) {
-            e.preventDefault();
-            setManual(state.manualIndex + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1));
         } else if (state.findMode === 'manual' && e.key === 'Enter' && e.target.id === 'manualIndex') {
             foundLastWorking(state.manualIndex);
         }

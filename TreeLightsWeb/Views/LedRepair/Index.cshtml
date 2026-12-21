@@ -25,7 +25,15 @@
     <div id="repairError" class="alert alert-danger d-none" role="alert"></div>
     <div id="treeStatus" class="tree-status d-none">
         <span id="treeStatusText"></span>
-        <button type="button" id="stopPattern" class="btn btn-sm btn-outline-secondary">Take it off the tree</button>
+        <span id="markerNudge" class="marker-nudge" role="group" aria-label="Move the blinking LED">
+            <span class="small text-muted me-1">Move the blinking LED:</span>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-marker-nudge="-10" title="Back ten LEDs">−10</button>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-marker-nudge="-1" title="Back one LED (←)">−1</button>
+            <b id="markerNumber" class="marker-number"></b>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-marker-nudge="1" title="On one LED (→)">+1</button>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-marker-nudge="10" title="On ten LEDs">+10</button>
+        </span>
+        <button type="button" id="stopPattern" class="btn btn-sm btn-outline-secondary ms-auto">Take it off the tree</button>
     </div>
 
     <div class="row g-4">
@@ -95,18 +103,31 @@
             @* ---- Step 2: cut it out *@
             <section class="card step-panel" data-panel="2">
                 <div class="card-body">
-                    <h2 class="h4 card-title">2. Cut out <span data-text="cutWhich">the failed LED</span></h2>
+                    <h2 class="h4 card-title">2. Cut it out</h2>
                     <div id="cutNeedsFind" class="alert alert-warning d-none">Find the failed LED first (step 1), or enter its number in step 4 if you already know it.</div>
-                    <div id="cutSecond" class="alert alert-info d-none">
-                        The LEDs after the join still don't work, so the problem was the LED <i>before</i> the old one: it
-                        lit up itself but didn't pass the signal on. Cut that one out too.
+
+                    <div id="cutCallout" class="cut-callout">
+                        <div class="cut-target">
+                            <span class="cut-icon" aria-hidden="true">✂</span>
+                            <div>
+                                <div class="cut-main" id="cutMain"></div>
+                                <div class="cut-sub" id="cutSub"></div>
+                            </div>
+                        </div>
+                        <div class="form-check mt-2" id="cutNextOption">
+                            <input class="form-check-input" type="checkbox" id="cutNext" />
+                            <label class="form-check-label" for="cutNext" id="cutNextLabel"></label>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-outline-dark" data-show="cutMarker">Show it on the tree</button>
+                            <span class="small text-muted">Not the right LED? Move it with −1 / +1 above (or the ← → keys).</span>
+                        </div>
                     </div>
 
                     <ol class="repair-list">
                         <li>
-                            <b>Find it.</b> <button type="button" class="btn btn-sm btn-outline-dark ms-1" data-show="cutMarker">Mark it on the tree</button>
-                            <div data-text="cutFind"></div>
-                            <div class="small text-muted">Tie a bit of ribbon or tape on it, as you'll be switching the tree off.</div>
+                            <b>Mark it.</b> Find the LED(s) above on the tree and tie a bit of ribbon or tape on, as you'll be
+                            switching the tree off.
                         </li>
                         <li>
                             <b>Worth a try first:</b> squeeze the LED and wiggle the wires either side of it. If the LEDs after it
@@ -127,19 +148,17 @@
                     </ol>
 
                     <details class="mb-3">
-                        <summary>Why this LED, and not the last one that works?</summary>
+                        <summary>Which LED is actually faulty?</summary>
                         <p class="mt-2 mb-1">
                             Each WS2811 LED keeps the first colour it's sent and passes the rest of the signal on to the next.
-                            So the fault is somewhere between the last LED that works and the first one that doesn't: either
-                            the first failed LED isn't taking the signal in, or the last working one shows its own colour fine
-                            but doesn't pass the signal on (or the wire between them is broken). You can't tell which by
-                            looking.
+                            So the fault is between the last LED that works (the blinking one) and the first one that doesn't:
+                            either the blinking LED shows its own colour fine but doesn't pass the signal on, or the next LED
+                            isn't taking the signal in (or the wire between them is broken). You can't tell which by looking.
                         </p>
                         <p class="mb-0">
-                            So cut out the first failed LED: it's the one showing the fault, and the most likely culprit. If
-                            the LEDs after the join still don't work, the last working LED was the problem after all, and the
-                            next step has you cut that out too (two LEDs removed). If you have spare pixels and are replacing
-                            rather than removing, it's quickest to replace both at once.
+                            Cutting out both is the sure fix, at the cost of one more LED. If you cut out just the blinking one
+                            and the LEDs after the join still don't work, the next step has you cut out the next one too. (A
+                            failed LED can't blink, which is why the blinking marker is on the last working LED.)
                         </p>
                     </details>
 
@@ -228,6 +247,7 @@
                         <li><i style="--c:#2fbf4a"></i>Before the marked LED</li>
                         <li><i style="--c:#fff;--ring:#000"></i>The marked LED</li>
                         <li><i style="--c:#c0392b"></i>After it</li>
+                        <li><i class="square" style="--ring:#ff922b;--c:transparent"></i>Being cut out</li>
                     </ul>
                 </div>
             </section>
