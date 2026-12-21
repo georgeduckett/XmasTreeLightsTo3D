@@ -91,7 +91,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             var secondsLeft = _state == State.Playing ? RoundSeconds - (t - _stateStart) : _state == State.Countdown ? RoundSeconds : 0;
             motion.Game.Update(_state switch { State.Countdown => "countdown", State.Playing => "playing", _ => "over" },
-                               _score, secondsLeft, _hits, _misses, _combo, _message);
+                               _score, secondsLeft, _hits, _misses, _combo, _message,
+                               game: nameof(TreePatterns.TargetPractice));
 
             _sparks.Simulate(dt);
             Draw(t, frame);

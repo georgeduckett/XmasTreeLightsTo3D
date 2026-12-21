@@ -326,6 +326,19 @@ namespace TreeLightsWeb.Controllers
             return StatusCode(StatusCodes.Status200OK);
         }
 
+        /// <summary>The page for Brick Breaker, controlled by the phone's motion and its on-screen button.</summary>
+        public IActionResult BrickBreaker()
+        {
+            return View("PhoneEffect", PhoneEffectPageModel.For(nameof(BrickBreaker)));
+        }
+
+        /// <summary>Starts the Brick Breaker game on the tree (controlled by the phone sending readings over SignalR).</summary>
+        public async Task<IActionResult> StartBrickBreaker()
+        {
+            await _nowPlaying.Play(nameof(BrickBreaker), "Brick Breaker", _treePatterns.BrickBreaker);
+            return StatusCode(StatusCodes.Status200OK);
+        }
+
         public IActionResult LEDCoordinates()
         {
             if(!System.IO.File.Exists(Path.Combine(_webHostEnvironment.WebRootPath, "Config", "coordinates.csv")))

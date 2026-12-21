@@ -58,6 +58,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             [Fixed("Bolt", "#B3BFFF"), Fixed("Impact", "#FFB347")]);
         private static readonly ColourScheme TargetPracticeColours = new(nameof(TargetPractice), "Target Practice",
             [ThroughPalette("Targets"), Fixed("Crosshair", "#FFFFFF"), Fixed("Miss", "#FF2000")]);
+        private static readonly ColourScheme BrickBreakerColours = new(nameof(BrickBreaker), "Brick Breaker",
+            [ThroughPalette("Bricks"), Fixed("Paddle", "#40C8FF"), Fixed("Ball", "#FFFFFF"), Fixed("Miss", "#FF2000"),
+             Fixed("Top brick", "#FFC759")]);
 
         /// <summary>The animations that can be given their own colours, in the order the Configuration page lists them.</summary>
         public static IReadOnlyList<ColourScheme> ColourSchemes { get; } =
@@ -66,7 +69,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             SpinningCubeColours, LightningColours, SnowfallColours, OrbitingSunColours, SloshingLiquidColours, FairiesColours,
             FireworksColours, LavaLampColours, ScrollingTextColours, MusicColours, TiltPlaneColours, LightsaberColours,
             SprayPaintColours, MagicWandColours, FirefighterColours, RocketLauncherColours,
-            LightningStrikeColours, TargetPracticeColours,
+            LightningStrikeColours, TargetPracticeColours, BrickBreakerColours,
         ];
 
         public static ColourScheme? FindColourScheme(string? name) =>
@@ -99,6 +102,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             nameof(RocketLauncher) => RocketLauncher,
             nameof(LightningStrike) => LightningStrike,
             nameof(TargetPractice) => TargetPractice,
+            nameof(BrickBreaker) => BrickBreaker,
             _ => null,
         };
     }

@@ -45,6 +45,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(RocketLauncher), "Rocket Launcher", "Point your phone and tap to launch a firework that bursts where you're aiming. Hold for a bigger one.", PhoneGroup, "RocketLauncher"),
             new(nameof(LightningStrike), "Lightning Strike", "Point your phone and tap to call down lightning where you're aiming. Hold to charge a bigger strike.", PhoneGroup, "LightningStrike"),
             new(nameof(TargetPractice), "Target Practice", "A game: point your phone and tap to blast the targets on the tree before they vanish.", PhoneGroup, "TargetPractice"),
+            new(nameof(BrickBreaker), "Brick Breaker", "A game: point your phone to slide the paddle along the bottom of the tree and bounce the ball up into the bricks.", PhoneGroup, "BrickBreaker"),
             new(nameof(RotateAroundAxis), "Rotate Around Axis", "The tree split into two colours by a turning plane.", ClassicsGroup),
             new(nameof(RotateDynamic), "Rotate Dynamic", "Two colours split by a plane that tilts as it turns.", ClassicsGroup),
             new(nameof(Balls), "Balls", "Three coloured balls bouncing around inside the tree.", ClassicsGroup),
@@ -88,6 +89,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 nameof(RocketLauncher) => RocketLauncher,
                 nameof(LightningStrike) => LightningStrike,
                 nameof(TargetPractice) => TargetPractice,
+                nameof(BrickBreaker) => BrickBreaker,
                 var found when found != null => AnimationNamed(found),
                 _ => null,
             };
