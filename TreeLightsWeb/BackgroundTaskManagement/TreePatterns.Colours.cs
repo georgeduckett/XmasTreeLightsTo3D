@@ -60,7 +60,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             [ThroughPalette("Targets"), Fixed("Crosshair", "#FFFFFF"), Fixed("Miss", "#FF2000")]);
         private static readonly ColourScheme BrickBreakerColours = new(nameof(BrickBreaker), "Brick Breaker",
             [ThroughPalette("Bricks"), Fixed("Paddle", "#40C8FF"), Fixed("Ball", "#FFFFFF"), Fixed("Miss", "#FF2000"),
-             Fixed("Star", "#FFC759")]);
+             Fixed("Top brick", "#FFC759")]);
 
         /// <summary>The animations that can be given their own colours, in the order the Configuration page lists them.</summary>
         public static IReadOnlyList<ColourScheme> ColourSchemes { get; } =

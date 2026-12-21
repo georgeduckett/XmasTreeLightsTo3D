@@ -50,7 +50,8 @@ namespace TreeLightsWeb.Models
                 "top of your phone at it: sweep it left and right to slide the paddle. Tap the screen to launch the ball, then keep it " +
                 "bouncing up into the bricks. Where it lands on the paddle sets the angle it goes back up at, and you can steer it by " +
                 "tilting the phone (twist it round the way it's pointing, right edge down to send the ball right): a faint light " +
-                "above the paddle shows which way it'll go. You have three balls; " +
+                "above the paddle shows which way it'll go. The big gold brick at the very top is worth five times as much, if you can " +
+                "get the ball up to it. You have three balls; " +
                 "clear every brick for the next level.",
                 "Launch", "Tap anywhere to launch the ball", Pointing: true, Preview: "bricks"),
             _ => throw new ArgumentException($"There's no phone page for {name}", nameof(name)),

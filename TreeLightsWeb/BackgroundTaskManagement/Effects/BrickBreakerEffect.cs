@@ -15,7 +15,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// The phone's page shows the score, lives and best score (see <see cref="PhoneGameStatus"/>). With no phone connected it
     /// plays itself. Only the lights facing the front are used, so everything's seen flat on.
     /// Its colours: "Bricks" (the palette's colours, or the one colour they've been given), "Paddle", "Ball", "Miss" and
-    /// "Star" (on top of the tree).
+    /// "Top brick" (the big one filling the tip of the tree, worth more, for aiming at by tilting the phone).
     /// </summary>
     public sealed class BrickBreakerEffect(
         TreeGeometry tree,
@@ -37,6 +37,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             public float Left, Right, Bottom, Top;
             public Rgb Colour;
             public bool Alive = true;
+            /// <summary>The big brick filling the tip of the tree, above where the ball fits: worth more, and hit from below.</summary>
+            public bool IsTip;
         }
 
         private readonly PhoneTrigger _trigger = new(tree, motion, orientation, chargeSeconds: 0.3f, flickFires: false);
@@ -53,6 +55,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private const float WallScale = 1.05f;
 
         private readonly List<Brick> _bricks = [];
+        private float _courtTop;
         private int[] _ledBrick = [];
 
         // Each light's place in the front view (and how much it faces the front), for the way the tree's turned now
@@ -146,6 +149,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             // The top of the court: as high as the ball still fits between the walls
             var top = MathF.Min(tree.ZMax * 0.9f, tree.ZMax * 1.06f * (1f - 2.4f * _ballRadius / (WallScale * tree.BaseRadius)));
             top = MathF.Max(top, bottom + tree.ZMax * 0.15f);
+            _courtTop = top;
             var rowHeight = (top - bottom) / rows;
             var brickWidth = tree.BaseRadius * 0.4f;
             for (var row = 0; row < rows; row++)
@@ -167,6 +171,18 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     });
                 }
             }
+            // The tip of the tree, too narrow for the ball, is one big gold brick to aim for: across the full width at its
+            // base (and beyond, so it takes in every light up there), from the top of the court to the top of the tree
+            var tipHalfWidth = WallHalfWidth(top) * 1.5f;
+            _bricks.Add(new Brick
+            {
+                Left = -tipHalfWidth,
+                Right = tipHalfWidth,
+                Bottom = top,
+                Top = tree.ZMax * 1.05f,
+                Colour = colours["Top brick"],
+                IsTip = true,
+            });
             AssignLights();
             // A brick with no lights on it couldn't be seen, so leave it out
             for (var k = _bricks.Count - 1; k >= 0; k--)
@@ -269,10 +285,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 if (side * _velocity.X > 0f) _velocity.X = -_velocity.X;
             }
 
-            var ceiling = _bricks.Count > 0 ? _bricks.Max(b => b.Top) : tree.ZMax * 0.85f;
-            if (_ball.Y > ceiling - r && _velocity.Y > 0f)
+            // The top of the court (the bottom of the tip brick, or where it was): a bit inside so the ball touches the tip brick
+            if (_ball.Y > _courtTop - r * 0.95f && _velocity.Y > 0f)
             {
-                _ball.Y = ceiling - r;
+                _ball.Y = _courtTop - r * 0.95f;
                 _velocity.Y = -_velocity.Y;
             }
             KeepMoving();
@@ -327,12 +343,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 brick.Alive = false;
                 _broken++;
                 _combo++;
-                var points = 10 * _level * Math.Min(_combo, 5);
+                var points = (brick.IsTip ? 50 : 10) * _level * Math.Min(_combo, 5);
                 _score += points;
-                _message = $"+{points}" + (_combo > 1 ? $" (x{Math.Min(_combo, 5)})" : "");
+                _message = (brick.IsTip ? "Top brick! " : "") + $"+{points}" + (_combo > 1 ? $" (x{Math.Min(_combo, 5)})" : "");
                 _speed = MathF.Min(_speed * 1.015f, tree.ZMax * 0.9f);
                 _velocity = Vector2.Normalize(_velocity) * _speed;
                 _sparks.Burst(OnTree((brick.Left + brick.Right) / 2, (brick.Bottom + brick.Top) / 2), brick.Colour, null, 0f, 0.35f);
+                if (brick.IsTip) _sparks.Burst(OnTree(0f, _courtTop + (tree.ZMax - _courtTop) * 0.4f), brick.Colour, Rgb.White, 0.4f, 0.5f);
 
                 if (_bricks.All(b => !b.Alive))
                 {
@@ -458,7 +475,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 var k = _ledBrick[i];
                 if (k >= 0 && _bricks[k].Alive)
                 {
-                    frame.Add(i, _bricks[k].Colour, brickLevel * front);
+                    // (the top brick shimmers gently, to mark it out as the prize)
+                    var shimmer = _bricks[k].IsTip ? 0.85f + 0.15f * MathF.Sin(t * 2.3f + x * 9f) : 1f;
+                    frame.Add(i, _bricks[k].Colour, brickLevel * shimmer * front);
                 }
 
                 // The paddle: a bright bar along the bottom
@@ -493,18 +512,6 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     var d = Vector2.Distance(new Vector2(_ledX[i], _ledZ[i]), guide);
                     if (d < guideRadius) frame.Add(i, paddle, (1f - d / guideRadius) * 0.5f * _ledFront[i]);
                 }
-            }
-
-            // A star on top, above the court, twinkling softly (and brighter while a level's being celebrated)
-            var star = colours["Star"];
-            var starCentre = new Vector2(0f, tree.ZMax * 0.95f);
-            var starRadius = tree.ZMax * 0.09f;
-            var starLevel = (_state == State.Cleared ? 1f : 0.5f) * (0.8f + 0.2f * MathF.Sin(t * 2.3f));
-            for (var i = 0; i < tree.Count; i++)
-            {
-                if (_ledFront[i] <= 0f) continue;
-                var d = Vector2.Distance(new Vector2(_ledX[i], _ledZ[i]), starCentre);
-                if (d < starRadius) frame.Add(i, star, (1f - d / starRadius) * starLevel * _ledFront[i]);
             }
 
             _sparks.Draw(frame);
