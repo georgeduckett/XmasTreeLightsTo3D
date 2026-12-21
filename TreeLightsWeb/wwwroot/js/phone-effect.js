@@ -46,8 +46,8 @@
         rocket: r => showCharge(r, '255, 140, 40', 1200),
         lightning: r => showCharge(r, '150, 170, 255', 1500),
         game: r => { readout.textContent = `Flick: ${swingG(r).toFixed(1)} g`; },
-        // (Brick Breaker: the paddle follows where the phone points, so there's nothing more to show)
-        bricks: () => { },
+        // Brick Breaker: how far the phone's tilted, which steers the ball off the paddle
+        bricks: r => { readout.textContent = r.gamma === null ? '' : `Tilt: ${r.gamma.toFixed(0)}°`; },
         // Water spraying while held
         hose(r) {
             actionBtn.style.setProperty('--glow', 'rgba(30, 144, 255, 0.9)');

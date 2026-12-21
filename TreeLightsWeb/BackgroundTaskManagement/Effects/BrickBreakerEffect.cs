@@ -9,7 +9,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// and a paddle runs along the bottom, following where the phone points left and right. A tap launches the ball; each
     /// brick it knocks out scores (more for several in a row before the ball comes back to the paddle), and the ball speeds
     /// up a little with each one (and starts slow again with each new ball). Where the ball lands on the paddle sets the
-    /// angle it goes back up at. Miss the ball and you
+    /// angle it goes back up at, and tilting the phone (rolling it round the way it points) steers it further, with a faint
+    /// marker above the paddle showing which way. Miss the ball and you
     /// lose one of <see cref="StartingLives"/> lives; clear every brick for the next level (another row, and a faster ball).
     /// The phone's page shows the score, lives and best score (see <see cref="PhoneGameStatus"/>). With no phone connected it
     /// plays itself. Only the lights facing the front are used, so everything's seen flat on.
@@ -67,6 +68,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private string _message = "Tap to launch the ball!";
         private bool _started;
         private float _demoOffset;
+        private float _tiltAngle;   // how far (radians, + to the right) tilting the phone steers the ball off the paddle
+        private const float TiltDeadZone = 5f, FullTilt = 40f;   // degrees of tilt ignored, and that steers it the most
 
         public void Render(float t, float dt, ColourBuffer frame)
         {
@@ -81,6 +84,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             }
 
             MovePaddle(dt, control);
+            ReadTilt();
 
             var age = t - _stateStart;
             switch (_state)
@@ -187,10 +191,24 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         {
             _speed = StartSpeed;
             // Up and off to one side, so it doesn't just bounce straight up and down
-            var angle = (_sparks.Random.NextSingle() < 0.5f ? -1f : 1f) * (0.35f + 0.25f * _sparks.Random.NextSingle());
+            var angle = MathF.Abs(_tiltAngle) > 0.05f
+                ? _tiltAngle
+                : (_sparks.Random.NextSingle() < 0.5f ? -1f : 1f) * (0.35f + 0.25f * _sparks.Random.NextSingle());
             _velocity = new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * _speed;
             PickDemoOffset();
             Enter(State.Playing, t, "Go!");
+        }
+
+        /// <summary>
+        /// How far the phone's tilted (rolled round the way it's pointing: right edge down tilts right), as the angle it'll
+        /// steer the ball off the paddle. A little tilt is ignored, so holding it roughly level plays as normal.
+        /// </summary>
+        private void ReadTilt()
+        {
+            _tiltAngle = 0f;
+            if (!_trigger.IsLive || motion.Read().Gamma is not float gamma || !float.IsFinite(gamma)) return;
+            var tilt = Math.Clamp((MathF.Abs(gamma) - TiltDeadZone) / (FullTilt - TiltDeadZone), 0f, 1f);
+            _tiltAngle = MathF.Sign(gamma) * tilt * MaxBounceAngle;
         }
 
         private void MovePaddle(float dt, PhoneControl control)
@@ -267,7 +285,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var offset = (_ball.X - _paddleX) / _paddleHalfWidth;
             if (MathF.Abs(offset) > 1f + _ballRadius / _paddleHalfWidth * 0.6f) return;
 
-            var angle = Math.Clamp(offset, -1f, 1f) * MaxBounceAngle;
+            // Where it lands on the paddle sets the angle, as usual, and tilting the phone steers it further
+            var angle = Math.Clamp(Math.Clamp(offset, -1f, 1f) * MaxBounceAngle * 0.6f + _tiltAngle, -MaxBounceAngle, MaxBounceAngle);
             _velocity = new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * _speed;
             _ball.Y = _paddleTop + _ballRadius;
             PickDemoOffset();
@@ -460,6 +479,19 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                         var pulse = _state == State.Serve ? 0.65f + 0.35f * MathF.Sin(t * 5f) : 1f;
                         frame.Add(i, ball, (1f - d / ballGlow) * 1.6f * pulse * front);
                     }
+                }
+            }
+
+            // While the phone's tilted, a faint marker above the paddle shows which way the ball will go off it
+            if (MathF.Abs(_tiltAngle) > 0.01f && (_state == State.Serve || _state == State.Playing && _velocity.Y < 0f))
+            {
+                var guide = new Vector2(_paddleX, _paddleTop) + new Vector2(MathF.Sin(_tiltAngle), MathF.Cos(_tiltAngle)) * tree.ZMax * 0.16f;
+                var guideRadius = _ballRadius * 0.9f;
+                for (var i = 0; i < tree.Count; i++)
+                {
+                    if (_ledFront[i] <= 0f) continue;
+                    var d = Vector2.Distance(new Vector2(_ledX[i], _ledZ[i]), guide);
+                    if (d < guideRadius) frame.Add(i, paddle, (1f - d / guideRadius) * 0.5f * _ledFront[i]);
                 }
             }
 
