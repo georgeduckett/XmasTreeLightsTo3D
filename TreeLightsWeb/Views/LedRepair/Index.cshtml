@@ -1,0 +1,233 @@
+@{
+    ViewData["Title"] = "Fix a failed LED";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/ledrepair.css" asp-append-version="true" />
+}
+
+<div class="led-repair">
+    <h1 class="display-6 mb-2">Fix a failed LED</h1>
+    <p class="lead mb-3">
+        When an LED on the string fails, it and every LED after it flicker or stay dark. This page finds which LED it is,
+        talks you through cutting it out and joining the wires, then updates the coordinates file so the LEDs after it
+        are numbered one down.
+    </p>
+    <p class="text-muted small">Done this before? Click any step to go straight to it. Your progress is remembered if you leave the page.</p>
+
+    <ol class="repair-steps" id="steps">
+        <li><button type="button" data-step="1"><span class="num">1</span><span class="text"><b>Find it</b><small data-summary="1"></small></span></button></li>
+        <li><button type="button" data-step="2"><span class="num">2</span><span class="text"><b>Cut it out</b><small data-summary="2"></small></span></button></li>
+        <li><button type="button" data-step="3"><span class="num">3</span><span class="text"><b>Check</b><small data-summary="3"></small></span></button></li>
+        <li><button type="button" data-step="4"><span class="num">4</span><span class="text"><b>Update coordinates</b><small data-summary="4"></small></span></button></li>
+    </ol>
+
+    <div id="repairError" class="alert alert-danger d-none" role="alert"></div>
+    <div id="treeStatus" class="tree-status d-none">
+        <span id="treeStatusText"></span>
+        <button type="button" id="stopPattern" class="btn btn-sm btn-outline-secondary">Take it off the tree</button>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+
+            @* ---- Step 1: find the last working LED *@
+            <section class="card step-panel" data-panel="1">
+                <div class="card-body">
+                    <h2 class="h4 card-title">1. Find the failed LED</h2>
+
+                    <p>
+                        First, light the whole string. Every working LED changes colour together (red, green, blue) every couple
+                        of seconds. Look for where the LEDs stop keeping in step: from there on they flicker or stay dark.
+                    </p>
+                    <button type="button" class="btn btn-outline-dark" data-show="whole">Light the whole string</button>
+
+                    <hr />
+
+                    <p class="mb-2">Then find exactly which LED it is:</p>
+                    <ul class="nav nav-pills mb-3" role="tablist">
+                        <li class="nav-item"><button type="button" class="nav-link" data-find-mode="guided">Guide me</button></li>
+                        <li class="nav-item"><button type="button" class="nav-link" data-find-mode="manual">I'll find it myself</button></li>
+                    </ul>
+
+                    <div data-find-panel="guided">
+                        <div class="question-box">
+                            <p class="question">Can you see a <b>slowly blinking white</b> LED, with <b>steady green</b> LEDs leading up to it?</p>
+                            <p class="text-muted small mb-3">
+                                Walk round the tree if you need to: the picture shows where it should be. Flickering LEDs can flash
+                                white too, so look for one that blinks on and off once a second.
+                            </p>
+                            <button type="button" id="searchStart" class="btn btn-dark btn-lg d-none">Start: show it on the tree</button>
+                            <div class="d-flex flex-wrap gap-2" id="answers">
+                                <button type="button" id="answerYes" class="btn btn-success btn-lg answer"><u>Y</u>es, I can see it</button>
+                                <button type="button" id="answerNo" class="btn btn-danger btn-lg answer"><u>N</u>o, it isn't there</button>
+                            </div>
+                            <p id="searchProgress" class="small text-muted mt-3 mb-0"></p>
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <button type="button" id="searchBack" class="btn btn-sm btn-link px-0">Go back a question</button>
+                                <button type="button" id="searchRestart" class="btn btn-sm btn-link">Start the questions again</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div data-find-panel="manual">
+                        <p>
+                            Move the blinking white LED along the string until it's the <b>last working LED</b>: steady green
+                            before it, and the LED after it is the first one that isn't steady red.
+                        </p>
+                        <label for="manualIndex" class="form-label">Blinking LED</label>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <button type="button" class="btn btn-outline-secondary" data-nudge="-10">−10</button>
+                            <button type="button" class="btn btn-outline-secondary" data-nudge="-1">−1</button>
+                            <input type="number" id="manualIndex" class="form-control text-center led-number" min="0" value="0" />
+                            <button type="button" class="btn btn-outline-secondary" data-nudge="1">+1</button>
+                            <button type="button" class="btn btn-outline-secondary" data-nudge="10">+10</button>
+                        </div>
+                        <input type="range" id="manualSlider" class="form-range" min="0" value="0" />
+                        <p class="text-muted small">Keys: ← and → move one LED (hold Shift for ten).</p>
+                        <button type="button" id="manualFound" class="btn btn-dark">This is the last working LED</button>
+                    </div>
+
+                    <div id="findResult" class="alert mt-3 mb-0 d-none" role="status"></div>
+                </div>
+            </section>
+
+            @* ---- Step 2: cut it out *@
+            <section class="card step-panel" data-panel="2">
+                <div class="card-body">
+                    <h2 class="h4 card-title">2. Cut out <span data-text="cutWhich">the failed LED</span></h2>
+                    <div id="cutNeedsFind" class="alert alert-warning d-none">Find the failed LED first (step 1), or enter its number in step 4 if you already know it.</div>
+                    <div id="cutSecond" class="alert alert-info d-none">
+                        The LEDs after the join still don't work, so the problem was the LED <i>before</i> the old one: it
+                        lit up itself but didn't pass the signal on. Cut that one out too.
+                    </div>
+
+                    <ol class="repair-list">
+                        <li>
+                            <b>Find it.</b> <button type="button" class="btn btn-sm btn-outline-dark ms-1" data-show="cutMarker">Mark it on the tree</button>
+                            <div data-text="cutFind"></div>
+                            <div class="small text-muted">Tie a bit of ribbon or tape on it, as you'll be switching the tree off.</div>
+                        </li>
+                        <li>
+                            <b>Worth a try first:</b> squeeze the LED and wiggle the wires either side of it. If the LEDs after it
+                            come back, it's a loose connection rather than a dead LED, and resoldering it might fix it.
+                        </li>
+                        <li><b>Switch the tree off at the plug.</b></li>
+                        <li>
+                            <b>Cut the LED out,</b> cutting its wires close to it so there's as much wire as possible left on
+                            the LEDs either side.
+                        </li>
+                        <li>
+                            <b>Join the wires</b> from the LED before it to the LED after it, each to the same wire (there are
+                            usually three: power, data and ground, often marked or coloured), so the signal still runs the same
+                            way along the string. Solder and heat-shrink each join (or use a connector) and make sure no bare
+                            wire can touch another.
+                        </li>
+                        <li><b>Switch the tree back on.</b></li>
+                    </ol>
+
+                    <details class="mb-3">
+                        <summary>Why this LED, and not the last one that works?</summary>
+                        <p class="mt-2 mb-1">
+                            Each WS2811 LED keeps the first colour it's sent and passes the rest of the signal on to the next.
+                            So the fault is somewhere between the last LED that works and the first one that doesn't: either
+                            the first failed LED isn't taking the signal in, or the last working one shows its own colour fine
+                            but doesn't pass the signal on (or the wire between them is broken). You can't tell which by
+                            looking.
+                        </p>
+                        <p class="mb-0">
+                            So cut out the first failed LED: it's the one showing the fault, and the most likely culprit. If
+                            the LEDs after the join still don't work, the last working LED was the problem after all, and the
+                            next step has you cut that out too (two LEDs removed). If you have spare pixels and are replacing
+                            rather than removing, it's quickest to replace both at once.
+                        </p>
+                    </details>
+
+                    <button type="button" class="btn btn-dark" data-go="3">Done, check the tree</button>
+                </div>
+            </section>
+
+            @* ---- Step 3: check it worked *@
+            <section class="card step-panel" data-panel="3">
+                <div class="card-body">
+                    <h2 class="h4 card-title">3. Check the repair</h2>
+                    <p>With the tree back on, light it up and look at the LEDs after the join.</p>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-outline-dark" data-show="whole">Light the whole string</button>
+                        <button type="button" class="btn btn-outline-dark" data-show="joinMarker">Mark the LED before the join</button>
+                    </div>
+                    <p class="small text-muted" data-text="joinHint"></p>
+
+                    <p class="question">How does it look?</p>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-success btn-lg text-start" id="checkAllGood">Every LED works now</button>
+                        <button type="button" class="btn btn-outline-danger btn-lg text-start" id="checkSameSpot">The LEDs after the join still don't work</button>
+                        <button type="button" class="btn btn-outline-warning btn-lg text-start text-dark" id="checkFurther">They work for a while, but fail again further along</button>
+                    </div>
+                    <div id="checkResult" class="alert mt-3 mb-0 d-none" role="status"></div>
+                </div>
+            </section>
+
+            @* ---- Step 4: update the coordinates file *@
+            <section class="card step-panel" data-panel="4">
+                <div class="card-body">
+                    <h2 class="h4 card-title">4. Update the coordinates file</h2>
+                    <p>
+                        Take the LEDs you cut out out of the coordinates file. The LEDs after them are numbered down, so the
+                        file matches the string again.
+                    </p>
+                    <div class="row g-3 align-items-end mb-3">
+                        <div class="col-sm-6">
+                            <label for="removeFirst" class="form-label">First LED cut out</label>
+                            <input type="number" id="removeFirst" class="form-control led-number" min="0" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label d-block">How many LEDs</label>
+                            <div class="btn-group" role="group" aria-label="How many LEDs were cut out">
+                                <input type="radio" class="btn-check" name="removeCount" id="removeCount1" value="1" />
+                                <label class="btn btn-outline-dark" for="removeCount1">1</label>
+                                <input type="radio" class="btn-check" name="removeCount" id="removeCount2" value="2" />
+                                <label class="btn btn-outline-dark" for="removeCount2">2</label>
+                                <input type="radio" class="btn-check" name="removeCount" id="removeCount3" value="3" />
+                                <label class="btn btn-outline-dark" for="removeCount3">3</label>
+                            </div>
+                        </div>
+                    </div>
+                    <p id="removeSummary" class="remove-summary"></p>
+                    <button type="button" id="removeLeds" class="btn btn-dark">Update the coordinates file</button>
+
+                    <div id="removeResult" class="alert alert-success mt-3 d-none" role="status"></div>
+
+                    <div id="undoBox" class="undo-box mt-3 d-none">
+                        <span id="undoText"></span>
+                        <button type="button" id="undoRemove" class="btn btn-sm btn-outline-secondary">Undo it</button>
+                    </div>
+
+                    <p class="small text-muted mt-3 mb-0">
+                        The captured photos aren't renumbered, so if you want to process the photos again, capture them again first.
+                    </p>
+                </div>
+            </section>
+        </div>
+
+        <div class="col-lg-5">
+            <section class="card map-card">
+                <div class="card-body">
+                    <h2 class="h6 card-title mb-2">Where it is on the tree <small class="text-muted">(seen from the front)</small></h2>
+                    <canvas id="treeMap" width="360" height="440" aria-label="The tree seen from the front, with the marked LED circled"></canvas>
+                    <p id="mapCaption" class="small mb-0 mt-2"></p>
+                    <ul class="legend small text-muted mb-0 mt-2">
+                        <li><i style="--c:#2fbf4a"></i>Before the marked LED</li>
+                        <li><i style="--c:#fff;--ring:#000"></i>The marked LED</li>
+                        <li><i style="--c:#c0392b"></i>After it</li>
+                    </ul>
+                </div>
+            </section>
+            <p class="small text-muted mt-2">LEDs are numbered from 0 along the string, as in WLED and the coordinates file.</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/ledrepair.js" asp-append-version="true"></script>
+}

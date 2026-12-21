@@ -1,0 +1,186 @@
+/* The Fix a Failed LED page */
+
+.led-repair .repair-steps {
+    display: flex;
+    gap: .5rem;
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1rem;
+    counter-reset: none;
+}
+
+.led-repair .repair-steps li {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.led-repair .repair-steps button {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    width: 100%;
+    height: 100%;
+    padding: .6rem .75rem;
+    border: 1px solid #dee2e6;
+    border-radius: .5rem;
+    background: #fff;
+    text-align: left;
+    color: #212529;
+}
+
+.led-repair .repair-steps button:hover {
+    border-color: #6c757d;
+}
+
+.led-repair .repair-steps .num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #e9ecef;
+    font-weight: 700;
+}
+
+.led-repair .repair-steps .text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+}
+
+.led-repair .repair-steps small {
+    color: #6c757d;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.led-repair .repair-steps button.active {
+    border-color: #212529;
+    box-shadow: 0 0 0 1px #212529;
+}
+
+.led-repair .repair-steps button.active .num {
+    background: #212529;
+    color: #fff;
+}
+
+.led-repair .repair-steps button.done .num {
+    background: #198754;
+    color: #fff;
+}
+
+@media (max-width: 575.98px) {
+    .led-repair .repair-steps .text small { display: none; }
+    .led-repair .repair-steps button { flex-direction: column; text-align: center; gap: .25rem; padding: .5rem .25rem; }
+    .led-repair .repair-steps .text b { font-size: .8rem; }
+}
+
+.led-repair .step-panel {
+    display: none;
+}
+
+.led-repair .step-panel.active {
+    display: block;
+}
+
+.led-repair .tree-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    padding: .5rem .75rem;
+    margin-bottom: 1rem;
+    border-radius: .5rem;
+    background: #f1f3f5;
+}
+
+.led-repair .tree-status.d-none {
+    display: none;
+}
+
+.led-repair .question-box {
+    padding: 1rem;
+    border-radius: .5rem;
+    background: #f8f9fa;
+}
+
+.led-repair .question {
+    font-size: 1.15rem;
+    margin-bottom: .5rem;
+}
+
+.led-repair .answer {
+    min-width: 12rem;
+}
+
+.led-repair .led-number {
+    width: 7rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.led-repair .repair-list li {
+    margin-bottom: .6rem;
+}
+
+.led-repair .remove-summary {
+    padding: .75rem 1rem;
+    border-left: 4px solid #212529;
+    background: #f8f9fa;
+}
+
+.led-repair .undo-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    padding: .5rem .75rem;
+    border: 1px dashed #adb5bd;
+    border-radius: .5rem;
+}
+
+.led-repair .undo-box.d-none {
+    display: none;
+}
+
+.led-repair .map-card {
+    position: sticky;
+    top: 1rem;
+}
+
+.led-repair #treeMap {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    margin: 0 auto;
+    aspect-ratio: 360 / 440;
+    border-radius: .5rem;
+    background: #0d1b2a;
+}
+
+.led-repair .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    padding: 0;
+    list-style: none;
+}
+
+.led-repair .legend i {
+    display: inline-block;
+    width: .75rem;
+    height: .75rem;
+    margin-right: .35rem;
+    border-radius: 50%;
+    vertical-align: -1px;
+    background: var(--c);
+    box-shadow: 0 0 0 1px var(--ring, transparent);
+}
+
+@media (max-width: 991.98px) {
+    .led-repair #treeMap { max-width: 280px; }
+    .led-repair .map-card { position: static; }
+}
