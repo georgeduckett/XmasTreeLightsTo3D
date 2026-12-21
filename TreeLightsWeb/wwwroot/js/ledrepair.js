@@ -25,7 +25,8 @@
         checked: null,         // what the check found: 'good' | 'further'
         removeFirst: null,     // step 4's inputs, if changed by hand (otherwise from what was found)
         removeCount: null,
-        applied: null,         // the coordinates file was updated: { first, count, ledCount }
+        applied: null,         // the coordinates file was updated: { first, count, ledCount, wled }
+        updateWled: null,      // whether to update WLED too, if chosen (otherwise yes, when it can be)
     });
 
     let state = load();
@@ -339,6 +340,53 @@
 
     const coordinateCount = () => info?.coordinates?.length ?? 0;
 
+    // What updating WLED would change, for the LEDs in step 4: { key, data: { available, oldLedCount, newLedCount, presets, problem } }
+    let wledPreview = null;
+    let previewTimer = null;
+    let removing = false;
+
+    function wledPreviewFor(first, count) {
+        const key = `${first}x${count}`;
+        if (wledPreview?.key === key) return wledPreview.data;
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`/LedRepair/WledPreview?first=${first}&count=${count}`);
+                wledPreview = { key, data: await response.json() };
+            } catch {
+                wledPreview = { key, data: { available: false, problem: 'Couldn\'t ask WLED.' } };
+            }
+            renderRemove();
+        }, 250);
+        return null;
+    }
+
+    const canUpdateWled = preview => !!preview && preview.available && !preview.problem;
+    const wantsWled = preview => canUpdateWled(preview) && state.updateWled !== false;
+
+    function renderWledOption(first, count, problem, already) {
+        const box = $('updateWled');
+        const text = $('wledPreview');
+        $('wledOption').classList.toggle('d-none', !!problem || already || !info?.connected);
+        if (problem || already || !info?.connected) return null;
+        const preview = wledPreviewFor(first, count);
+        box.disabled = !canUpdateWled(preview);
+        box.checked = wantsWled(preview);
+        if (!preview) {
+            text.textContent = 'Checking WLED\'s settings…';
+        } else if (!preview.available) {
+            text.textContent = `Can't update WLED: ${preview.problem}`;
+        } else if (preview.problem) {
+            text.textContent = `${preview.problem} So it's best changed by hand, in WLED's LED settings.`;
+        } else {
+            const presets = preview.presets.length === 0
+                ? 'No presets need changing.'
+                : `Presets that will change: ${preview.presets.join(', ')}.`;
+            text.textContent = `WLED goes from ${preview.oldLedCount} LEDs to ${preview.newLedCount}. ${presets} Copies of its settings are saved first, and Undo puts them back.`;
+        }
+        return preview;
+    }
+
     function renderRemove() {
         const first = removeFirst();
         const count = removeCount();
@@ -372,14 +420,23 @@
                     'Only do it again if you cut out more LEDs.'));
             }
         }
-        button.disabled = !!problem || already;
-        button.textContent = already ? 'Updated' : 'Update the coordinates file';
+        const preview = renderWledOption(first, count, problem, already);
+        button.disabled = !!problem || already || removing;
+        button.textContent = removing
+            ? (wantsWled(preview) ? 'Updating… (WLED restarts, which takes a few seconds)' : 'Updating…')
+            : already ? 'Updated' : wantsWled(preview) ? 'Update the coordinates file and WLED' : 'Update the coordinates file';
 
         const result = $('removeResult');
         result.classList.toggle('d-none', !state.applied);
         if (state.applied) {
             const parts = [el('b', {}, `Done: the coordinates file now has ${state.applied.ledCount} LEDs`), ', and the tree\'s using them already.'];
-            if (info?.wledLedCount && info.wledLedCount > state.applied.ledCount) {
+            const wled = state.applied.wled;
+            if (wled?.error) {
+                parts.push(el('div', { class: 'mt-2 text-danger' }, wled.error));
+            } else if (wled) {
+                parts.push(el('div', { class: 'mt-2 small' }, `WLED now has ${wled.newLedCount} LEDs and has restarted. ` +
+                    (wled.presets.length === 0 ? 'No presets needed changing.' : `Presets changed: ${wled.presets.join(', ')}.`)));
+            } else if (info?.wledLedCount && info.wledLedCount > state.applied.ledCount) {
                 const settings = info.wledLedSettings
                     ? el('a', { href: info.wledLedSettings, target: '_blank', rel: 'noopener' }, 'WLED\'s LED settings')
                     : 'WLED\'s LED settings (Config, LED Preferences)';
@@ -399,6 +456,7 @@
         if (last) {
             const when = new Date(last.savedAt);
             $('undoText').textContent = `Last change: took out ${range(last.firstRemoved, last.countRemoved)} ` +
+                (last.wledChanged ? 'and changed WLED to match ' : '') +
                 `(${when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${when.toLocaleDateString([], { day: 'numeric', month: 'short' })}).`;
         }
     }
@@ -406,17 +464,37 @@
     async function removeLeds() {
         const first = removeFirst();
         const count = removeCount();
-        const result = await request('POST', '/LedRepair/Remove', { first, count });
-        state.applied = { first, count, ledCount: result.ledCount };
-        save();
-        setInfo(result.info);
-        render();
+        const updateWled = wantsWled(wledPreview?.key === `${first}x${count}` ? wledPreview.data : null);
+        removing = true;
+        renderRemove();
+        try {
+            const result = await request('POST', '/LedRepair/Remove', { first, count, updateWled });
+            state.applied = { first, count, ledCount: result.ledCount, wled: result.wled };
+            save();
+            setInfo(result.info);
+            wledPreview = null;
+            if (showing && result.wled) showing = null; // (WLED restarted, so the test pattern's gone)
+        } finally {
+            removing = false;
+            render();
+        }
     }
 
     async function undoRemove() {
         const last = info?.backups?.[0];
-        if (!last || !confirm(`Put back ${range(last.firstRemoved, last.countRemoved)} in the coordinates file?`)) return;
-        const result = await request('POST', '/LedRepair/Undo');
+        if (!last || !confirm(`Put back ${range(last.firstRemoved, last.countRemoved)} in the coordinates file` +
+            (last.wledChanged ? ', and WLED\'s LED count and presets as they were (WLED restarts)?' : '?'))) return;
+        $('undoRemove').disabled = true;
+        $('undoRemove').textContent = last.wledChanged ? 'Undoing… (WLED restarts)' : 'Undoing…';
+        let result;
+        try {
+            result = await request('POST', '/LedRepair/Undo');
+        } finally {
+            $('undoRemove').disabled = false;
+            $('undoRemove').textContent = 'Undo it';
+        }
+        if (result.wled?.error) showError(result.wled.error);
+        wledPreview = null;
         if (state.applied && state.applied.first === last.firstRemoved && state.applied.count === last.countRemoved) state.applied = null;
         save();
         setInfo(result.info);
@@ -614,6 +692,7 @@
         renderRemove();
     }));
     $('removeLeds').addEventListener('click', quietly(removeLeds));
+    $('updateWled').addEventListener('change', e => { state.updateWled = e.target.checked; save(); renderRemove(); });
     $('undoRemove').addEventListener('click', quietly(undoRemove));
 
     // Keys: Y / N answer the question, ← / → move the marker (Shift for ten), when not typing in a box

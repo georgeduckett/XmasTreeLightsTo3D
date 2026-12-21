@@ -44,7 +44,7 @@ Once that's done the tree is usable and the animations on the homepage should wo
 
 **Fixing a failed LED**
 
-When a WS2811 LED fails, it and every LED after it along the string flicker or stay dark. The *Fix an LED* page finds which LED it is (answer a few yes/no questions about a blinking marker on the tree, or move the marker yourself), talks you through cutting it out and joining the wires either side, and then takes it out of the coordinates file, numbering the LEDs after it down. Cut out the first LED that doesn't work; if the LEDs after the join still don't work, the last working LED was the culprit (it lit but didn't pass the signal on), so cut that out too. A copy of the coordinates file is saved in `Config/CoordinateBackups` before each change, and the page can undo it.
+When a WS2811 LED fails, it and every LED after it along the string flicker or stay dark. The *Fix an LED* page finds which LED it is (answer a few yes/no questions about a blinking marker on the tree, or move the marker yourself), talks you through cutting it out and joining the wires either side, and then takes it out of the coordinates file, numbering the LEDs after it down. Cut out the first LED that doesn't work; if the LEDs after the join still don't work, the last working LED was the culprit (it lit but didn't pass the signal on), so cut that out too. It can also update WLED to match: its LED count goes down, and the segments saved in its presets move (so a preset that lit every LED still does), then WLED restarts. Copies of the coordinates file (and of WLED's config and presets) are saved in `Config/CoordinateBackups` before each change, and the page can undo it.
 
 **Known Issues**
 

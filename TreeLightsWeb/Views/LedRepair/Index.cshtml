@@ -194,6 +194,14 @@
                         </div>
                     </div>
                     <p id="removeSummary" class="remove-summary"></p>
+                    <div class="form-check mb-3" id="wledOption">
+                        <input class="form-check-input" type="checkbox" id="updateWled" />
+                        <label class="form-check-label" for="updateWled">
+                            <b>Also update WLED:</b> reduce its LED count to match, and move the segments in its presets
+                            (so one that lit every LED still does). WLED restarts afterwards.
+                        </label>
+                        <div id="wledPreview" class="small text-muted mt-1"></div>
+                    </div>
                     <button type="button" id="removeLeds" class="btn btn-dark">Update the coordinates file</button>
 
                     <div id="removeResult" class="alert alert-success mt-3 d-none" role="status"></div>

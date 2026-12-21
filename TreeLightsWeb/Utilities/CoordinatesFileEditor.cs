@@ -125,7 +125,8 @@ namespace TreeLightsWeb
             }
         }
 
-        private static string BackupFolder(string path) => Path.Combine(Path.GetDirectoryName(path)!, "CoordinateBackups");
+        /// <summary>Where the copies are saved (Config/CoordinateBackups).</summary>
+        public static string BackupFolder(string path) => Path.Combine(Path.GetDirectoryName(path)!, "CoordinateBackups");
 
         private static void WriteAtomically(string path, string text)
         {
