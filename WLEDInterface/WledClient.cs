@@ -83,6 +83,13 @@ namespace WLEDInterface
         private long _startTime = DateTimeOffset.Now.ToUnixTimeMilliseconds();
 
         private bool _treeIsOn = false;
+
+        /// <summary>
+        /// Whether we've set the LEDs since WLED was last left showing its own state (when we connected, or after
+        /// <see cref="RestoreState"/> or <see cref="SetOnOff"/>). Only then does stopping the server need to put WLED back
+        /// the way it was; otherwise it's left alone, so starting or restarting the server doesn't change the tree.
+        /// </summary>
+        private volatile bool _ledsSetByUs;
         private bool _useDDP => _ddpClient != null;
 
         /// <summary>
@@ -515,6 +522,7 @@ namespace WLEDInterface
                 else
                 {
                     _colourSetObject.seg.i = changes.SelectMany(c => new object[] { c.LedIndex, c.NewColour.ToHex() }).ToArray();
+                    _ledsSetByUs = true;
                     await SendCommand(_colourSetObject);
                     // TODO: Check number of changes / max json command length
                     _treeState.Update();
@@ -537,6 +545,7 @@ namespace WLEDInterface
             try
             {
                 var treeState = _treeState!;
+                _ledsSetByUs = true;
                 if (newFrame)
                 {
                     await _ddpClient!.SendFrame(treeState.NewState, treeState.LedsStart);
@@ -648,6 +657,7 @@ namespace WLEDInterface
 
             using var content = new ByteArrayContent(buffer.WrittenSpan.ToArray());
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            _ledsSetByUs = true;
             using var response = await _client.PostAsync(string.Empty, content, ct);
             response.EnsureSuccessStatusCode();
 
@@ -677,6 +687,7 @@ namespace WLEDInterface
                 liveObject.live = false; // leave realtime (DDP) mode straight away
             }
             await SendCommand(liveObject);
+            _ledsSetByUs = false; // WLED's showing its own state again (or is off), as it was asked to
             _treeState?.Invalidate(); // WLED unfreezes segments when turned on, so we no longer know what the LEDs show
         }
 
@@ -686,9 +697,13 @@ namespace WLEDInterface
             if (_savedState != null)
             {
                 await SendCommand(_savedState); // Send back the same state we had initially (if we got that far)
+                _ledsSetByUs = false;
                 _treeState?.Invalidate(); // WLED is back to running its own effect, so the next update needs to set every LED
             }
         }
+
+        private bool SavedStateIsOn() =>
+            JsonNode.Parse(_savedState!)?["on"] is JsonValue on && on.TryGetValue(out bool isOn) && isOn;
 
         public async Task<string?> CurrentEffect()
         {
@@ -719,10 +734,20 @@ namespace WLEDInterface
                 await _keepAliveTask;
             }
             //await SetLive(false);
-            if (_savedState != null)
+            // Only put WLED back the way it was if we've changed what it's showing. Otherwise leave it alone: sending it the
+            // state it had when we connected could switch the tree on (or off) if it's been switched since, and rebooting it
+            // switches it on (WLED's 'Turn LEDs on after power up/reset' setting, which is on by default), so a server
+            // restart would change the tree.
+            if (_savedState != null && _ledsSetByUs)
             {
-                await SendCommand(_savedState); // Send back the same state we had initially (if we got that far)
-                await Reboot(); // Then reboot since it doesn't seem controllable from anything else until we do that
+                await SendCommand(_savedState); // Send back the same state we had initially
+                if (SavedStateIsOn())
+                {
+                    // Then reboot since it doesn't seem controllable from anything else until we do that. (Not through
+                    // Reboot(), which also switches the tree on if we think it's off.) If the tree was off it's left off
+                    // instead, as a reboot would switch it on; WLED unfreezes the LEDs when it's next switched on anyway.
+                    await SendCommand(@"{""rb"":true}");
+                }
             }
             _client.Dispose();
             _ddpClient?.Dispose();
