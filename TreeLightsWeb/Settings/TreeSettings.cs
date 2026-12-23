@@ -54,6 +54,12 @@ namespace TreeLightsWeb.Settings
         /// </summary>
         public Dictionary<string, double> AnimationSpeeds { get; set; } = [];
 
+        /// <summary>
+        /// How much SpeedUpEffect and SpeedDownEffect change the speed of what's playing by, as a percentage: speeding up
+        /// multiplies its speed by 1 + this/100 and slowing down divides by the same, so one of each gets back to where it was.
+        /// </summary>
+        public int SpeedStepPercent { get; set; } = 25;
+
         /// <summary>A palette for each season (switching between them is up to you), plus a rainbow.</summary>
         public static List<PaletteSettings> DefaultPalettes() =>
         [

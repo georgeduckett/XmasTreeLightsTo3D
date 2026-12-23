@@ -24,6 +24,8 @@ namespace TreeLightsWeb.Controllers
         public sealed record AnimationColoursRequest(string Name, bool OwnColours, Dictionary<string, string>? Colours);
         /// <summary>An animation's speed multiplier (1 is normal speed).</summary>
         public sealed record AnimationSpeedRequest(string Name, double Speed);
+        /// <summary>How much SpeedUpEffect and SpeedDownEffect change the speed by, as a percentage.</summary>
+        public sealed record SpeedStepRequest(int Percent);
 
         public IActionResult Index()
         {
@@ -45,6 +47,7 @@ namespace TreeLightsWeb.Controllers
                 }),
                 speedAnimations = TreePatterns.SpeedAnimations.OrderBy(a => a.Label).Select(a => new { a.Name, a.Label, a.Group }),
                 speedLimits = new { min = TreeSettingsService.MinSpeed, max = TreeSettingsService.MaxSpeed },
+                speedStepLimits = new { min = TreeSettingsService.MinSpeedStepPercent, max = TreeSettingsService.MaxSpeedStepPercent },
                 leds = LedsInfo(),
             });
         }
@@ -235,6 +238,13 @@ namespace TreeLightsWeb.Controllers
                 }
                 s.AnimationSpeeds[info.Name] = request.Speed;
             }));
+        }
+
+        /// <summary>Sets how much SpeedUpEffect and SpeedDownEffect change the speed of what's playing by.</summary>
+        [HttpPost]
+        public IActionResult SpeedStep([FromBody] SpeedStepRequest request)
+        {
+            return Json(settings.Update(s => s.SpeedStepPercent = request.Percent));
         }
 
         /// <summary>Resets every animation back to normal (1x) speed.</summary>
