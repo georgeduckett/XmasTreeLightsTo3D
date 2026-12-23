@@ -53,11 +53,19 @@ app.Services.GetRequiredService<TreeSettingsService>();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// HTTPS is the host's choice: set ForceHttps=true (e.g. as an environment variable) to redirect HTTP to HTTPS and send HSTS.
+// Off by default, as the app is usually run on a home network over plain HTTP (e.g. in Docker on port 8080).
+if (app.Configuration.GetValue<bool>("ForceHttps"))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+        app.UseHsts();
+    }
+    app.UseHttpsRedirection();
+}
 app.UseStaticFiles();
 
 app.UseRouting();

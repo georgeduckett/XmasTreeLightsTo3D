@@ -31,6 +31,8 @@ I've not yet published it as a proper docker image so it's getting it straight f
 
 The container runs as the non-root `app` user (UID 1654), so the folders you mount need to be writable by it, e.g. `sudo chown -R 1654:1654 /opt/dockerdata/dataprotectionkeys /opt/dockerdata/treelights`. If you're upgrading from an older version that ran as root, run that once before starting the new container. The image also has a health check (`/healthz`), so `docker ps` shows whether it's healthy.
 
+The app serves plain HTTP and doesn't redirect to HTTPS unless you ask it to. If you host it behind HTTPS (e.g. in IIS with a certificate) and want HTTP redirected, set `ForceHttps` to `true` (as an environment variable or in `appsettings.json`); that also turns on HSTS.
+
 **How to use**
 
 The program connects to a WLED instance at the environmental variable `TreeURIBase`. It expects all LEDs to be one long segment in WLED. The WLED controller needs a fairly reliable wifi connection (or ethernet) otherwise the animations will stall, as will the image capture routine.
