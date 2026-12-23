@@ -42,6 +42,10 @@ The next step is to process the images. There are various controls you can tweak
 
 Once that's done the tree is usable and the animations on the homepage should work. You can use the Coordinate correction page (WIP) to view the calculated coordinates of each LED and their associated images. You can use the `Tree` page to see the tree coordinates, with the points lighting up according to the currently playing animation.
 
+**Fixing a failed LED**
+
+When a WS2811 LED fails, it and every LED after it along the string flicker or stay dark. The *Fix an LED* page finds which LED it is (answer a few yes/no questions about a blinking marker on the tree, or move the marker yourself), talks you through cutting it out and joining the wires either side, and then takes it out of the coordinates file, numbering the LEDs after it down. The fault is either the last working LED (it lights but doesn't pass the signal on) or the first failed one, so the page has you cut out the blinking last working LED and, optionally, the next one too (the sure fix); if you cut just one and the LEDs after the join still don't work, it has you cut out the next one as well. It can also update WLED to match: its LED count goes down, and the segments saved in its presets move (so a preset that lit every LED still does), then WLED restarts. Copies of the coordinates file (and of WLED's config and presets) are saved in `Config/CoordinateBackups` before each change, and the page can undo it.
+
 **Known Issues**
 
 After controling WLED's leds individually (by this app) WLED ignores it's own web UI commands (to fix reboot WLED, either physically or using it's web UI).

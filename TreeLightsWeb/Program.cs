@@ -29,6 +29,7 @@ builder.Services.AddSingleton<MusicLevels>(); // What the music page hears, for 
 builder.Services.AddSingleton<PhoneMotion>(); // What a phone's accelerometer reports, for phone-controlled animations
 builder.Services.AddSingleton<TreeSettingsService>(); // The Configuration page's settings (orientation, palettes, showcase)
 builder.Services.AddSingleton<NowPlaying>(); // What's playing on the tree, for the home page
+builder.Services.AddSingleton<LedRepairPattern>(); // The Fix a Failed LED page's test patterns (which LED is marked)
 builder.Services.AddSingleton<ShowcaseControl>(); // Shared Showcase order and active effect control
 builder.Services.AddHostedService<WledClientControllingHostedService<WledTreeClient>>();
 builder.Services.AddSingleton<CapturedImageStore>();

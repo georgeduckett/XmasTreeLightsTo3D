@@ -365,3 +365,5 @@ FodyWeavers.xsd
 # Captured Image files
 /TreeLightsWeb/wwwroot/CapturedImages/
 /TreeLightsWeb/wwwroot/Config/coordinates.csv
+/TreeLightsWeb/wwwroot/Config/coordinates.csv.tmp
+/TreeLightsWeb/wwwroot/Config/CoordinateBackups/

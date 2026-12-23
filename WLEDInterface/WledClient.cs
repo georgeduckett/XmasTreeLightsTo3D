@@ -390,6 +390,66 @@ namespace WLEDInterface
 
         public async Task<string> GetJsonStateAsync(CancellationToken ct = default) => await _client.GetStringAsync("state", ct);
         public async Task<string> GetJsonEffectsAsync() => await _client.GetStringAsync("effects");
+
+        /// <summary>WLED's configuration (its cfg.json), e.g. the LED outputs in hw.led.ins.</summary>
+        public async Task<string> GetJsonConfigAsync(CancellationToken ct = default) => await _client.GetStringAsync("cfg", ct);
+
+        /// <summary>Changes (parts of) WLED's configuration: the JSON is merged into its cfg.json, which it saves.</summary>
+        public async Task PostJsonConfigAsync(string json, CancellationToken ct = default)
+        {
+            using var content = new StringContent(json, Encoding.UTF8, "application/json");
+            using var response = await _client.PostAsync("cfg", content, ct);
+            response.EnsureSuccessStatusCode();
+        }
+
+        /// <summary>WLED's saved presets (its presets.json).</summary>
+        public async Task<string> GetPresetsJsonAsync(CancellationToken ct = default) =>
+            await _client.GetStringAsync(new Uri(_client.BaseAddress!, "/presets.json"), ct);
+
+        /// <summary>Replaces a file on WLED's file system (e.g. presets.json), as its file upload page does.</summary>
+        public async Task UploadFileAsync(string fileName, string text, CancellationToken ct = default)
+        {
+            using var form = new MultipartFormDataContent();
+            var file = new StringContent(text, Encoding.UTF8, "application/json");
+            form.Add(file, "data", "/" + fileName.TrimStart('/'));
+            using var response = await _client.PostAsync(new Uri(_client.BaseAddress!, "/upload"), form, ct);
+            response.EnsureSuccessStatusCode();
+        }
+
+        /// <summary>
+        /// Restarts WLED (e.g. after its LED outputs have changed), without switching it on or off first; whether it's on
+        /// afterwards is up to its own power-on settings. Then waits (up to <paramref name="timeout"/>) for it to answer
+        /// again, and reads its state afresh (its LED count may have changed). Returns false if it didn't come back in time.
+        /// </summary>
+        public async Task<bool> RebootAndReloadAsync(TimeSpan timeout)
+        {
+            ReleaseRealtime();
+            try
+            {
+                using var content = new StringContent("{\"rb\":true}", Encoding.UTF8, "application/json");
+                using var response = await _client.PostAsync(string.Empty, content);
+            }
+            catch (Exception) { } // (it may restart before answering)
+            _treeState?.Invalidate();
+
+            var clock = Stopwatch.StartNew();
+            await Task.Delay(TimeSpan.FromSeconds(3)); // give it time to actually go down first
+            while (clock.Elapsed < timeout)
+            {
+                try
+                {
+                    using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                    await GetJsonStateAsync(cts.Token);
+                    await LoadStateAsync();
+                    return IsConnected;
+                }
+                catch (Exception)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1));
+                }
+            }
+            return false;
+        }
         private async Task<string> SendCommand(dynamic commandObject)
         {
             if (!_treeIsOn)
