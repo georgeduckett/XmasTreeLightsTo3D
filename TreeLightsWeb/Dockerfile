@@ -1,44 +1,39 @@
-# This is used to get OpenCV libraries for OpenCvSharp
-FROM docker.io/shimat/ubuntu18-dotnetcore3.1-opencv4.5.0:20201030 AS opencvsharp-env
-WORKDIR .
-
-# This stage is used when running from VS in fast mode (Default for Debug configuration)
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
-# USER app
-WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
-
-# This stage is used to build the service project
+# Build stage
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-ARG BUILD_CONFIGURATION=Release
-COPY . /src
 WORKDIR /src
-RUN dotnet build "TreeLightsWeb/TreeLightsWeb.csproj" -c $BUILD_CONFIGURATION -o /app/build
 
-# This stage is used to publish the service project to be copied to the final stage
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "TreeLightsWeb/TreeLightsWeb.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+# Copy only project files first for better layer caching
+COPY ["TreeLightsWeb/TreeLightsWeb.csproj", "TreeLightsWeb/"]
+COPY ["WLEDClientWebHosting/WLEDClientWebHosting.csproj", "WLEDClientWebHosting/"]
+COPY ["WLEDInterface/WLEDInterface.csproj", "WLEDInterface/"]
+RUN dotnet restore "TreeLightsWeb/TreeLightsWeb.csproj"
 
-# This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
-FROM base AS final
+# Copy the rest of the source
+COPY . .
+
+# Publish
+RUN dotnet publish "TreeLightsWeb/TreeLightsWeb.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+# Runtime stage
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 
 WORKDIR /app
-COPY --from=publish /app/publish .
 
+# Copy published app
+COPY --from=build /app/publish .
 
-# For OpenCvSharp https://github.com/shimat/opencvsharp/issues/983
-COPY --from=opencvsharp-env usr/lib/ /usr/lib/   
-COPY --from=opencvsharp-env lib/x86_64-linux-gnu/ /usr/lib/ 
-# added these after trial and error
-RUN cd .. && cd etc && mkdir fonts
-COPY --from=opencvsharp-env etc/fonts/ /etc/fonts
-# cleared originally provided libOpenCvSharpExtern.so file and copied one from opencvsharp docker image
-RUN rm -rf /app/runtimes/ubuntu.18.04-x64/native/*
-COPY --from=opencvsharp-env artifacts/ /app/runtimes/ubuntu.18.04-x64/native/
+# Install OpenCvSharp native libraries from the official runtime NuGet package
+# This replaces the old ubuntu18-based shimat image that was EOL
+RUN cp /app/runtimes/ubuntu.20.04-x64/native/*.so /usr/lib/ \
+    && ldconfig
 
+# Security: run as non-root
+RUN chown -R app:app /app
+USER app
 
+EXPOSE 8080
 
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/ || exit 1
 
 ENTRYPOINT ["dotnet", "TreeLightsWeb.dll"]
