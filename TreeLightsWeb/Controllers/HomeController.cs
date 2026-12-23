@@ -96,6 +96,39 @@ namespace TreeLightsWeb.Controllers
             return Json(_nowPlaying.State);
         }
 
+        /// <summary>
+        /// Speeds up what's playing (in the Showcase, the effect it's showing) by the step set on the Configuration page,
+        /// and saves its new speed there.
+        /// </summary>
+        [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult SpeedUpEffect() => StepEffectSpeed(faster: true);
+
+        /// <summary>
+        /// Slows down what's playing (in the Showcase, the effect it's showing) by the step set on the Configuration page,
+        /// and saves its new speed there.
+        /// </summary>
+        [AcceptVerbs("GET", "POST")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult SpeedDownEffect() => StepEffectSpeed(faster: false);
+
+        private IActionResult StepEffectSpeed(bool faster)
+        {
+            var state = _nowPlaying.State;
+            var name = state.Showcase?.Name ?? state.Name;
+            if (name == null)
+            {
+                return BadRequest("Nothing's playing, so there's no effect to change the speed of.");
+            }
+            var animation = TreePatterns.SpeedAnimations.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (animation == null)
+            {
+                return BadRequest($"{state.Showcase?.Label ?? state.Label ?? name}'s speed can't be changed.");
+            }
+            var speed = _settings.StepAnimationSpeed(animation.Name, faster);
+            return Json(new { animation.Name, animation.Label, Speed = speed, NowPlaying = state });
+        }
+
         private async Task<IActionResult> StepShowcase(bool forward)
         {
             if (await _treePatterns.TryStepShowcaseAsync(forward))

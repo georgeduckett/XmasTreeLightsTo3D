@@ -13,6 +13,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly ShowcaseOrder _order = new();
         private readonly object _lock = new();
         private ShowcaseEffect? _active;
+        private List<string>? _orderedFrom;
 
         public ShowcaseControl(TreeSettingsService settings)
         {
@@ -59,7 +60,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         {
             var excluded = _settings.ShowcaseExcluded;
             var included = TreePatterns.ShowcaseEffects.Select(e => e.Name).Where(name => !excluded.Contains(name)).ToList();
-            _order.Rebuild(included.Count > 0 ? included : TreePatterns.ShowcaseEffects.Select(e => e.Name).ToList());
+            if (included.Count == 0) included = TreePatterns.ShowcaseEffects.Select(e => e.Name).ToList();
+            // Only reshuffle when which effects are in it changes (not, say, when an effect's speed is changed)
+            lock (_lock)
+            {
+                if (_orderedFrom != null && _orderedFrom.SequenceEqual(included)) return;
+                _orderedFrom = included;
+            }
+            _order.Rebuild(included);
         }
     }
 }

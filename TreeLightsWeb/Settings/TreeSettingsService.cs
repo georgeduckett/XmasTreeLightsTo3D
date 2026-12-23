@@ -12,6 +12,7 @@ namespace TreeLightsWeb.Settings
     public sealed class TreeSettingsService : IAnimationColourSource
     {
         public const double MinSpeed = 0.25, MaxSpeed = 4.0;
+        public const int MinSpeedStepPercent = 5, MaxSpeedStepPercent = 100;
 
         /// <summary>The version of the settings this version of the app saves (see <see cref="TreeSettings.Version"/>).</summary>
         public const int SettingsVersion = 3;
@@ -58,6 +59,30 @@ namespace TreeLightsWeb.Settings
         /// <summary>How fast an animation runs (1 for normal speed).</summary>
         public float SpeedFor(string animation) =>
             _animationSpeeds.TryGetValue(animation, out var speed) ? speed : 1f;
+
+        /// <summary>How much SpeedUpEffect and SpeedDownEffect change an animation's speed by, as a percentage.</summary>
+        public int SpeedStepPercent => _settings.SpeedStepPercent;
+
+        /// <summary>
+        /// Speeds an animation up (or slows it down) by <see cref="SpeedStepPercent"/>, within [MinSpeed, MaxSpeed], and
+        /// saves it. Returns its new speed. A speed that ends up very close to 1 becomes exactly 1 (normal speed).
+        /// </summary>
+        public double StepAnimationSpeed(string animation, bool faster)
+        {
+            double speed = 1;
+            Update(s =>
+            {
+                var existing = s.AnimationSpeeds.Keys.Where(k => string.Equals(k, animation, StringComparison.OrdinalIgnoreCase)).ToList();
+                var current = existing.Count > 0 ? s.AnimationSpeeds[existing[0]] : 1.0;
+                foreach (var key in existing) s.AnimationSpeeds.Remove(key);
+
+                var factor = 1 + Math.Clamp(s.SpeedStepPercent, MinSpeedStepPercent, MaxSpeedStepPercent) / 100.0;
+                speed = Math.Round(Math.Clamp(faster ? current * factor : current / factor, MinSpeed, MaxSpeed), 2);
+                if (Math.Abs(speed - 1) < 0.03) speed = 1;
+                s.AnimationSpeeds[animation] = speed;
+            });
+            return speed;
+        }
 
         public TreeOrientation Orientation => new(_settings.FrontDirection, _settings.Mirrored);
 
@@ -256,6 +281,7 @@ namespace TreeLightsWeb.Settings
             settings.DimmestLevel = Math.Clamp(settings.DimmestLevel, 0, 255);
             settings.SwitchOffBelowPercent = Math.Clamp(settings.SwitchOffBelowPercent, 10, 100);
             settings.ShowcaseSecondsEach = Math.Clamp(settings.ShowcaseSecondsEach, 5, 600);
+            settings.SpeedStepPercent = Math.Clamp(settings.SpeedStepPercent, MinSpeedStepPercent, MaxSpeedStepPercent);
             settings.ShowcaseExcluded = (settings.ShowcaseExcluded ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
 
             settings.Palettes = (settings.Palettes ?? []).Where(p => p != null).ToList();

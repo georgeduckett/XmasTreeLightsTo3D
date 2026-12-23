@@ -469,6 +469,22 @@
         renderAnimationSpeeds();
     }));
 
+    const speedStep = document.getElementById('speedStep');
+    const speedStepStatus = document.getElementById('speedStepStatus');
+    let speedStepTimer;
+
+    speedStep.addEventListener('input', () => {
+        clearTimeout(speedStepTimer);
+        speedStepStatus.textContent = '';
+        speedStepTimer = setTimeout(quietly(async () => {
+            const percent = Math.round(Number(speedStep.value));
+            if (!Number.isFinite(percent) || speedStep.value === '') return;
+            settings = await post('/Configuration/SpeedStep', { percent });
+            speedStep.value = settings.speedStepPercent;
+            speedStepStatus.textContent = 'Saved.';
+        }), 400);
+    });
+
     // ---- Showcase
 
     const secondsEach = document.getElementById('secondsEach');
@@ -512,6 +528,11 @@
         showcaseEffects = data.showcaseEffects;
         speedAnimations = data.speedAnimations || [];
         if (data.speedLimits) speedLimits = data.speedLimits;
+        if (data.speedStepLimits) {
+            speedStep.min = data.speedStepLimits.min;
+            speedStep.max = data.speedStepLimits.max;
+        }
+        speedStep.value = settings.speedStepPercent;
         frontDirection.value = settings.frontDirection;
         frontDirectionValue.textContent = settings.frontDirection;
         mirrored.checked = settings.mirrored;
