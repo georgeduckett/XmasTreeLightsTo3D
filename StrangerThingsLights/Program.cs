@@ -13,6 +13,7 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton(wledClient);
 builder.Services.AddSingleton<IWledClientTaskManager<WledClient>, WledClientTaskManager<WledClient>>();
 builder.Services.AddTransient<WledPatterns>();
+builder.Services.AddHealthChecks(); // /healthz, used by the Dockerfile's HEALTHCHECK
 builder.Services.AddHostedService<WledClientControllingHostedService<WledClient>>();
 
 var app = builder.Build();
@@ -31,6 +32,8 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthorization();
+
+app.MapHealthChecks("/healthz");
 
 app.MapControllerRoute(
     name: "default",

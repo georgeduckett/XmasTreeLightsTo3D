@@ -23,8 +23,7 @@
 **/values.dev.yaml
 LICENSE
 README.md
-!**/.gitignore
-!.git/HEAD
-!.git/config
-!.git/packed-refs
-!.git/refs/heads/**
+# Captured images and local coordinates/backups are mounted as volumes, not baked into the image
+TreeLightsWeb/wwwroot/CapturedImages
+TreeLightsWeb/wwwroot/Config/coordinates.csv*
+TreeLightsWeb/wwwroot/Config/CoordinateBackups

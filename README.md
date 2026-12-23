@@ -19,9 +19,8 @@ services:
     container_name: treelights
     ports:
       - 8080:8080
-      - 8081:8081
     volumes:
-      - /opt/dockerdata/dataprotectionkeys:/root/.aspnet/DataProtection-Keys
+      - /opt/dockerdata/dataprotectionkeys:/home/app/.aspnet/DataProtection-Keys
       - /opt/dockerdata/treelights/config:/app/wwwroot/Config
       - /opt/dockerdata/treelights/capturedimages:/app/wwwroot/CapturedImages
     environment:
@@ -29,6 +28,8 @@ services:
     restart: unless-stopped
 ```
 I've not yet published it as a proper docker image so it's getting it straight from github and building the solution.
+
+The container runs as the non-root `app` user (UID 1654), so the folders you mount need to be writable by it, e.g. `sudo chown -R 1654:1654 /opt/dockerdata/dataprotectionkeys /opt/dockerdata/treelights`. If you're upgrading from an older version that ran as root, run that once before starting the new container. The image also has a health check (`/healthz`), so `docker ps` shows whether it's healthy.
 
 **How to use**
 

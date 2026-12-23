@@ -34,6 +34,7 @@ builder.Services.AddSingleton<ShowcaseControl>(); // Shared Showcase order and a
 builder.Services.AddHostedService<WledClientControllingHostedService<WledTreeClient>>();
 builder.Services.AddSingleton<CapturedImageStore>();
 builder.Services.AddSingleton<ImageCaptureCoordinator>();
+builder.Services.AddHealthChecks(); // /healthz, used by the Dockerfile's HEALTHCHECK
 builder.Services.AddSignalR(o => {
     o.EnableDetailedErrors = true;
     o.MaximumReceiveMessageSize = 1024 * 1024 * 100; // 100MB
@@ -62,6 +63,8 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthorization();
+
+app.MapHealthChecks("/healthz");
 
 app.MapControllerRoute(
     name: "default",
