@@ -22,10 +22,10 @@ WORKDIR /app
 # Copy published app
 COPY --from=build /app/publish .
 
-# Install OpenCvSharp native libraries from the official runtime NuGet package
-# This replaces the old ubuntu18-based shimat image that was EOL
-RUN cp /app/runtimes/ubuntu.20.04-x64/native/*.so /usr/lib/ \
-    && ldconfig
+# Install OpenCvSharp native libraries from the NuGet package cache
+# (dotnet publish doesn't copy runtime NuGet assets to output by default)
+COPY --from=build /root/.nuget/packages/opencvsharp4_.runtime.ubuntu.20.04-x64/4.10.0.20240616/runtimes/ubuntu.20.04-x64/native/*.so /usr/lib/
+RUN ldconfig
 
 # Security: run as non-root
 RUN chown -R app:app /app
