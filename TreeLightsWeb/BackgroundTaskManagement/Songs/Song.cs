@@ -29,17 +29,66 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         public List<string> Looks { get; set; } = [];
         /// <summary>Where the looks change (in order of time), if set by hand.</summary>
         public List<SongSection> Sections { get; set; } = [];
+        /// <summary>One-off things that happen at moments in the song (in order of time), drawn over the look.</summary>
+        public List<SongMoment> Moments { get; set; } = [];
         /// <summary>Whether its beat and sections have been checked against the video (by tapping along on the page).</summary>
         public bool Tuned { get; set; }
         /// <summary>Whether it's one of the songs that comes with the app (so it can be put back as it was, but not deleted).</summary>
         public bool BuiltIn { get; set; }
     }
 
-    /// <summary>From <see cref="Start"/> seconds into the video, the song shows <see cref="Look"/>.</summary>
+    /// <summary>
+    /// From <see cref="Start"/> seconds into the video, the song shows <see cref="Look"/>: in <see cref="Colours"/> if
+    /// given (e.g. green for Elphaba's lines and pink for Glinda's), otherwise the song's.
+    /// </summary>
     public sealed class SongSection
     {
         public double Start { get; set; }
         public string Look { get; set; } = SongLooks.Glow;
+        /// <summary>Who's singing or what's happening (shown on the page), e.g. "Glinda".</summary>
+        public string? Label { get; set; }
+        /// <summary>The section's own colours (#RRGGBB), or null for the song's.</summary>
+        public List<string>? Colours { get; set; }
+        /// <summary>
+        /// The section's own beats per minute, for a song whose tempo changes: its beat then starts at <see cref="Start"/>
+        /// (so put the section's start on its first beat). Null to keep the song's beat.
+        /// </summary>
+        public double? Bpm { get; set; }
+    }
+
+    /// <summary>
+    /// At <see cref="Time"/> seconds into the video, <see cref="Kind"/> happens once (see <see cref="SongMoments"/>), drawn
+    /// over the look, in <see cref="Colours"/> if given, otherwise the section's.
+    /// </summary>
+    public sealed class SongMoment
+    {
+        public double Time { get; set; }
+        public string Kind { get; set; } = SongMoments.Shine;
+        public List<string>? Colours { get; set; }
+    }
+
+    /// <summary>The one-off moments a song can have (see <see cref="Effects.SongShowEffect"/>), and how long each lasts.</summary>
+    public static class SongMoments
+    {
+        public const string SweepLeft = "SweepLeft", SweepRight = "SweepRight", Sides = "Sides", Squeeze = "Squeeze", Burst = "Burst",
+                            LiftOff = "LiftOff", Drop = "Drop", Shine = "Shine", Sparkles = "Sparkles";
+
+        public static IReadOnlyList<(string Name, string Label, string Description, float Seconds)> All { get; } =
+        [
+            (SweepLeft, "Sweep left", "A band of light jumps across the front of the tree to the left (\"it's just a jump to the left\").", 0.9f),
+            (SweepRight, "Sweep right", "A band of light steps across the front of the tree to the right.", 0.9f),
+            (Sides, "Hands on hips", "Glows on both sides of the tree, halfway up.", 1.6f),
+            (Squeeze, "Squeeze in", "The lower sides of the tree close in to the middle (\"bring your knees in tight\").", 1.4f),
+            (Burst, "Burst", "A ring bursting out from the middle of the front of the tree.", 1.3f),
+            (LiftOff, "Lift off", "Light surges up the tree from the bottom and blazes at the top, then slowly settles: for a big moment like flying.", 5f),
+            (Drop, "Drop", "Light falls from the top of the tree to the bottom (\"bring me down\").", 1.2f),
+            (Shine, "Shine", "The whole tree swells softly brighter and fades: for a big held note.", 2.5f),
+            (Sparkles, "Sparkle shower", "A shower of sparkles over the whole tree.", 2.2f),
+        ];
+
+        public static bool IsMoment(string? name) => All.Any(m => m.Name == name);
+
+        public static float SecondsFor(string name) => All.FirstOrDefault(m => m.Name == name).Seconds;
     }
 
     /// <summary>The looks a song can show (see <see cref="Effects.SongShowEffect"/>).</summary>

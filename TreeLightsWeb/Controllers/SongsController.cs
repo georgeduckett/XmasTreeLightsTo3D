@@ -14,6 +14,7 @@ namespace TreeLightsWeb.Controllers
         {
             Songs = library.All,
             Looks = SongLooks.All.Select(l => new { l.Name, l.Label, l.Description }),
+            Moments = SongMoments.All.Select(m => new { m.Name, m.Label, m.Description, m.Seconds }),
             library.LightsLeadMs,
         });
 

@@ -24,17 +24,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private Song? _song;
         private int _songVersion = -1;
+        private Rgb[] _songColours = WaitingColours;
+        // The colours being drawn with (the section's, or the song's), as the looks use them
         private Rgb[] _colours = WaitingColours;
         private double _time;
         private bool _timeSet;
         private float _level;
-        private string _look = SongLooks.Glow;
-        private string? _previousLook;
+        // What's showing (its look, which section it's in, and in what colours), and what was before it (fading out)
+        private Showing _showing = new(SongLooks.Glow, -1, WaitingColours);
+        private Showing? _previous;
         private float _lookChanged = -10;
         private long _lastBeat = long.MinValue, _lastBar = long.MinValue;
         private float? _endedAt;
 
         private readonly record struct Burst(float U, float Z, float Start, int Colour, float Size);
+
+        private sealed record Showing(string Look, int Section, Rgb[] Colours);
 
         /// <summary>Where the song is, as the looks see it.</summary>
         private readonly record struct Moment(double Time, double Beat, long BeatIndex, float BeatPhase, long Bar, float BarPhase, int BeatsPerBar)
@@ -49,6 +54,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var song = SongFor(position);
             Moment moment;
             string look;
+            var sectionIndex = -1;
+            var colours = _songColours;
             float target;
             if (song == null || !position.IsLive)
             {
@@ -57,6 +64,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 _timeSet = false;
                 moment = MomentAt(t, 0, 90, 4);
                 look = SongLooks.Glow;
+                colours = WaitingColours;
                 target = 0.7f;
             }
             else
@@ -72,33 +80,43 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 {
                     _time += dt + (at - _time) * Math.Min(1, dt * 4);
                 }
-                moment = MomentAt(_time, song.FirstBeat, song.Bpm, song.BeatsPerBar);
-                look = LookAt(song, moment);
+                var time = _time;
                 target = position.Playing ? 1 : 0.35f;
                 if (position.Ended)
                 {
                     _endedAt ??= t;
-                    // The finale, for a few seconds, and then back to glowing
-                    look = t - _endedAt < 4 ? SongLooks.Finale : SongLooks.Glow;
-                    if (look == SongLooks.Finale)
-                    {
-                        // (The beat carries on past the end of the video)
-                        moment = MomentAt(_time + (t - _endedAt.Value), song.FirstBeat, song.Bpm, song.BeatsPerBar);
-                    }
+                    // (The beat carries on past the end of the video, for the finale)
+                    time += t - _endedAt.Value;
                     target = t - _endedAt < 4 ? 1 : 0.7f;
                 }
                 else
                 {
                     _endedAt = null;
                 }
+                sectionIndex = SectionAt(song, time);
+                var section = sectionIndex < 0 ? null : song.Sections[sectionIndex];
+                moment = section?.Bpm is { } bpm
+                    ? MomentAt(time, section.Start, bpm, song.BeatsPerBar)
+                    : MomentAt(time, song.FirstBeat, song.Bpm, song.BeatsPerBar);
+                look = LookAt(song, section, moment);
+                if (section?.Colours is { Count: > 0 } own) colours = ToRgb(own);
+                if (position.Ended)
+                {
+                    // The finale, for a few seconds, and then back to glowing
+                    look = t - _endedAt < 4 ? SongLooks.Finale : SongLooks.Glow;
+                    sectionIndex = -2;
+                }
             }
             _level += (target - _level) * (1 - MathF.Exp(-dt * 3));
 
-            if (look != _look)
+            if (look != _showing.Look || sectionIndex != _showing.Section)
             {
-                (_previousLook, _look, _lookChanged) = (_look, look, t);
+                _previous = _showing;
+                _showing = new Showing(look, sectionIndex, colours);
+                _lookChanged = t;
             }
 
+            _colours = _showing.Colours;
             var newBeat = moment.BeatIndex != _lastBeat;
             var newBar = moment.Bar != _lastBar;
             _lastBeat = moment.BeatIndex;
@@ -106,20 +124,34 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             Happen(moment, newBeat, newBar, t, dt);
 
             var fade = Clamp01((t - _lookChanged) / CrossFadeSeconds);
-            Draw(_look, moment, t, _to);
-            if (fade < 1 && _previousLook != null)
+            Draw(_showing.Look, moment, t, _to);
+            if (fade < 1 && _previous != null)
             {
-                Draw(_previousLook, moment, t, _from);
+                _colours = _previous.Colours;
+                Draw(_previous.Look, moment, t, _from);
+                _colours = _showing.Colours;
                 var k = SmoothStep(0, 1, fade);
                 for (var i = 0; i < tree.Count; i++)
                 {
-                    frame.Set(i, Rgb.Lerp(_from[i], _to[i], k) * _level);
+                    frame.Set(i, Rgb.Lerp(_from[i], _to[i], k));
                 }
             }
             else
             {
-                for (var i = 0; i < tree.Count; i++) frame.Set(i, _to[i] * _level);
+                for (var i = 0; i < tree.Count; i++) frame.Set(i, _to[i]);
             }
+
+            if (song != null && position.IsLive && !position.Ended)
+            {
+                DrawMoments(song, _time, frame);
+            }
+            for (var i = 0; i < tree.Count; i++) frame.Set(i, frame[i] * _level);
+        }
+
+        private static Rgb[] ToRgb(IEnumerable<string> colours)
+        {
+            var rgb = colours.Select(c => PaletteSampler.TryParseHex(c, out var colour) ? colour : Rgb.White).ToArray();
+            return rgb.Length > 0 ? rgb : WaitingColours;
         }
 
         private Song? SongFor(SongPosition position)
@@ -129,8 +161,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             {
                 _songVersion = library.Version;
                 _song = library.Find(position.SongId);
-                _colours = _song?.Colours.Select(c => PaletteSampler.TryParseHex(c, out var rgb) ? rgb : Rgb.White).ToArray() is { Length: > 0 } colours
-                    ? colours : WaitingColours;
+                _songColours = _song == null ? WaitingColours : ToRgb(_song.Colours);
                 _timeSet = false;
             }
             return _song;
@@ -145,18 +176,18 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             return new Moment(time, beat, beatIndex, (float)(beat - beatIndex), bar, (float)(bars - bar), beatsPerBar);
         }
 
-        /// <summary>The look for this point in the song.</summary>
-        private static string LookAt(Song song, Moment moment)
+        /// <summary>The section the song's in at <paramref name="time"/> (-1 before the first, or if it has none).</summary>
+        private static int SectionAt(Song song, double time)
         {
-            var look = SongLibrary.AutoLook;
-            if (song.Sections.Count > 0)
-            {
-                look = SongLooks.Glow;
-                foreach (var section in song.Sections)
-                {
-                    if (section.Start <= moment.Time) look = section.Look; else break;
-                }
-            }
+            var index = -1;
+            for (var i = 0; i < song.Sections.Count && song.Sections[i].Start <= time; i++) index = i;
+            return index;
+        }
+
+        /// <summary>The look for this point in the song.</summary>
+        private static string LookAt(Song song, SongSection? section, Moment moment)
+        {
+            var look = song.Sections.Count == 0 ? SongLibrary.AutoLook : section?.Look ?? SongLooks.Glow;
             if (look != SongLibrary.AutoLook) return look;
             // Before the beat starts (the intro), glow; then take turns, a look a phrase
             if (moment.Beat < 0 || song.Looks.Count == 0) return SongLooks.Glow;
@@ -176,10 +207,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         /// <summary>Starts sparkles and fireworks on the beat (for the looks that have them) and moves them on.</summary>
         private void Happen(Moment m, bool newBeat, bool newBar, float t, float dt)
         {
-            var sparkly = _look is SongLooks.Sparkle or SongLooks.Finale;
+            var sparkly = _showing.Look is SongLooks.Sparkle or SongLooks.Finale;
             if (newBeat && sparkly && m.Beat >= 0)
             {
-                var chance = _look == SongLooks.Finale ? 0.05f : 0.09f;
+                var chance = _showing.Look == SongLooks.Finale ? 0.05f : 0.09f;
                 for (var i = 0; i < tree.Count; i++)
                 {
                     if (_random.NextSingle() < chance)
@@ -192,7 +223,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var fade = MathF.Exp(-dt * 4);
             for (var i = 0; i < tree.Count; i++) _sparkle[i] *= fade;
 
-            if (newBeat && _look == SongLooks.Fireworks && m.Beat >= 0)
+            if (newBeat && _showing.Look == SongLooks.Fireworks && m.Beat >= 0)
             {
                 // A big burst on the first beat of the bar, little pops on the rest, on the front of the tree
                 var big = newBar;
@@ -409,6 +440,118 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             for (var i = 0; i < tree.Count; i++)
             {
                 if (_sparkle[i] > 0.01f) frame.Add(i, Rgb.White, _sparkle[i] * 0.8f);
+            }
+        }
+
+        /// <summary>Draws the song's one-off moments that are happening now, over the look.</summary>
+        private void DrawMoments(Song song, double time, ColourBuffer frame)
+        {
+            foreach (var moment in song.Moments)
+            {
+                var seconds = SongMoments.SecondsFor(moment.Kind);
+                var age = (float)(time - moment.Time);
+                if (age < 0) break;
+                if (age > seconds) continue;
+                Rgb[] colours;
+                if (moment.Colours is { Count: > 0 } own) colours = ToRgb(own);
+                else if (SectionAt(song, moment.Time) is var s and >= 0 && song.Sections[s].Colours is { Count: > 0 } sectionColours) colours = ToRgb(sectionColours);
+                else colours = _songColours;
+                DrawMoment(moment.Kind, age / seconds, moment.Time, colours, frame);
+            }
+        }
+
+        private void DrawMoment(string kind, float p, double start, Rgb[] colours, ColourBuffer frame)
+        {
+            var main = colours[0];
+            var second = colours.Length > 1 ? colours[1] : Rgb.Lerp(main, Rgb.White, 0.5f);
+            var seed = (int)(start * 100);
+            for (var i = 0; i < tree.Count; i++)
+            {
+                var h = tree.Height[i];
+                // Across the front of the tree, -1 at its left edge (as you look at it) to 1 at its right
+                var x = _front.U[i] / tree.ConeRadius(tree.Z[i]);
+                var front = _front.Weight[i];
+                var colour = main;
+                float a;
+                switch (kind)
+                {
+                    case SongMoments.SweepLeft:
+                    case SongMoments.SweepRight:
+                    {
+                        var along = 1.3f - 2.6f * SmoothStep(0, 0.7f, p);
+                        var centre = kind == SongMoments.SweepLeft ? along : -along;
+                        var d = x - centre;
+                        // (A bright band with a fading trail behind it)
+                        var behind = kind == SongMoments.SweepLeft ? d : -d;
+                        a = (MathF.Exp(-d * d / 0.03f) + (behind > 0 ? 0.35f * MathF.Exp(-behind * 2.5f) : 0)) * 1.2f * front * (1 - SmoothStep(0.6f, 1, p));
+                        break;
+                    }
+                    case SongMoments.Sides:
+                    {
+                        float dx = MathF.Abs(x) - 0.8f, dh = h - 0.45f;
+                        a = 1.4f * MathF.Exp(-dx * dx / 0.06f - dh * dh / 0.02f) * front * MathF.Sqrt(MathF.Sin(MathF.PI * p));
+                        break;
+                    }
+                    case SongMoments.Squeeze:
+                    {
+                        var edge = 1.05f - SmoothStep(0, 0.6f, p);
+                        var d = MathF.Abs(x) - edge;
+                        a = 1.3f * MathF.Exp(-d * d / 0.04f) * front * (1 - SmoothStep(0.35f, 0.5f, h)) * (1 - SmoothStep(0.65f, 1, p));
+                        colour = Rgb.Lerp(main, second, Clamp01(MathF.Abs(x)));
+                        break;
+                    }
+                    case SongMoments.Burst:
+                    {
+                        float du = _front.U[i], dz = tree.Z[i] - 0.4f * tree.ZMax;
+                        var radius = (0.05f + 0.6f * SmoothStep(0, 0.8f, p)) * tree.ZMax;
+                        var d = MathF.Sqrt(du * du + dz * dz) - radius;
+                        a = MathF.Exp(-d * d / (0.012f * tree.ZMax * tree.ZMax)) * front * (1 - p) * 1.2f;
+                        colour = Rgb.Lerp(Rgb.White, main, SmoothStep(0, 0.4f, p));
+                        break;
+                    }
+                    case SongMoments.LiftOff:
+                    {
+                        // Surges up in the first 1.6 seconds (of 5), leaving the tree lit below, blazes at the top, then settles
+                        var level = SmoothStep(0, 0.32f, p) * 1.15f;
+                        var rim = level - h;
+                        var below = SmoothStep(-0.03f, 0.03f, rim) * 0.35f;
+                        var surge = MathF.Exp(-rim * rim / 0.006f) * (p < 0.4f ? 1 : 0);
+                        var top = SmoothStep(0.7f, 1, h) * SmoothStep(0.25f, 0.35f, p) * 0.8f;
+                        a = (below + surge + top) * (1 - SmoothStep(0.45f, 1, p));
+                        colour = Rgb.Lerp(main, Rgb.White, Clamp01(surge * 0.5f + top * 0.4f));
+                        break;
+                    }
+                    case SongMoments.Drop:
+                    {
+                        var level = 1.05f - 1.15f * SmoothStep(0, 0.75f, p);
+                        var above = h - level;
+                        a = (MathF.Exp(-above * above / 0.004f) + (above > 0 ? 0.3f * MathF.Exp(-above * 4) : 0)) * (1 - SmoothStep(0.75f, 1, p));
+                        break;
+                    }
+                    case SongMoments.Shine:
+                        a = 0.45f * MathF.Sin(MathF.PI * p) * (0.8f + 0.2f * Noise(tree.X[i] * 3, tree.Y[i] * 3, tree.Z[i] * 3));
+                        colour = Rgb.Lerp(main, second, h);
+                        break;
+                    default: // Sparkles
+                    {
+                        var when = Hash01(i, seed) * 0.75f;
+                        var d = p - when;
+                        a = d < 0 ? 0 : MathF.Exp(-d * 9) * (Hash01(i, seed + 1) < 0.35f ? 1 : 0);
+                        colour = Rgb.Lerp(colours[(int)(Hash01(i, seed + 2) * colours.Length) % colours.Length], Rgb.White, 0.35f);
+                        break;
+                    }
+                }
+                if (a > 0.005f) frame.Add(i, colour, a);
+            }
+        }
+
+        private static float Hash01(int i, int seed)
+        {
+            unchecked
+            {
+                var h = i * 374761393 + seed * 668265263;
+                h = (h ^ (int)((uint)h >> 13)) * 1274126177;
+                return (uint)(h ^ (int)((uint)h >> 16)) / 4294967296f;
             }
         }
     }

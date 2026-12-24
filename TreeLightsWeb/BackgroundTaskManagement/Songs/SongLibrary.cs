@@ -70,8 +70,17 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             saving.Looks = saving.Looks.Where(SongLooks.IsLook).ToList();
             if (saving.Looks.Count == 0) saving.Looks = DefaultLooks();
             saving.Sections = saving.Sections.Where(s => SongLooks.IsLook(s.Look) || s.Look == AutoLook)
-                                            .Select(s => new SongSection { Start = Math.Max(0, Math.Round(s.Start, 2)), Look = s.Look })
+                                            .Select(s => new SongSection
+                                            {
+                                                Start = Math.Max(0, Math.Round(s.Start, 2)), Look = s.Look,
+                                                Label = string.IsNullOrWhiteSpace(s.Label) ? null : s.Label.Trim(),
+                                                Colours = TidyColours(s.Colours),
+                                                Bpm = s.Bpm is >= 30 and <= 300 ? s.Bpm : null,
+                                            })
                                             .OrderBy(s => s.Start).ToList();
+            saving.Moments = saving.Moments.Where(m => SongMoments.IsMoment(m.Kind))
+                                          .Select(m => new SongMoment { Time = Math.Max(0, Math.Round(m.Time, 2)), Kind = m.Kind, Colours = TidyColours(m.Colours) })
+                                          .OrderBy(m => m.Time).ToList();
             lock (_lock)
             {
                 var builtIn = BuiltInSongs().FirstOrDefault(b => b.Id == saving.Id);
@@ -134,6 +143,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
 
         [GeneratedRegex(@"(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{11})")]
         private static partial Regex LinkId();
+
+        /// <summary>The colours that are colours, or null if there are none (to use the song's or section's).</summary>
+        private static List<string>? TidyColours(List<string>? colours)
+        {
+            var tidy = colours?.Where(c => Effects.PaletteSampler.TryParseHex(c, out _)).Take(12).ToList();
+            return tidy is { Count: > 0 } ? tidy : null;
+        }
 
         private string UniqueId(string title)
         {

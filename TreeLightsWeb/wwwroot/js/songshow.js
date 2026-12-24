@@ -5,7 +5,7 @@
 (() => {
     const $ = id => document.getElementById(id);
     const AUTO = 'Auto';
-    let songs = [], looks = [], lightsLead = 150;
+    let songs = [], looks = [], momentKinds = [], lightsLead = 150;
     let song = null;        // the song showing (as saved)
     let editing = null;     // a copy of it being changed in the tuner
     let player = null, playerReady = false, pendingVideo = null;
@@ -29,6 +29,7 @@
         const data = await response.json();
         songs = data.songs;
         looks = data.looks;
+        momentKinds = data.moments;
         lightsLead = data.lightsLeadMs;
         showLead();
         drawSongList();
@@ -175,8 +176,16 @@
 
     // ----- What the lights are doing (worked out here the same way as on the server, to show on the page) -----
 
+    function sectionAt(s, time) {
+        let index = -1;
+        for (let i = 0; i < s.sections.length && s.sections[i].start <= time; i++) index = i;
+        return index < 0 ? null : s.sections[index];
+    }
+
     function moment(s, time) {
-        const beat = (time - s.firstBeat) * s.bpm / 60;
+        const section = sectionAt(s, time);
+        const [first, bpm] = section && section.bpm ? [section.start, section.bpm] : [s.firstBeat, s.bpm];
+        const beat = (time - first) * bpm / 60;
         const beatIndex = Math.floor(beat);
         const bar = Math.floor(beat / s.beatsPerBar);
         return { beat, beatIndex, beatPhase: beat - beatIndex, bar };
@@ -184,13 +193,8 @@
 
     function lookAt(s, time) {
         const m = moment(s, time);
-        let look = AUTO;
-        if (s.sections.length) {
-            look = 'Glow';
-            for (const section of s.sections) {
-                if (section.start <= time) look = section.look; else break;
-            }
-        }
+        const section = sectionAt(s, time);
+        const look = s.sections.length ? (section ? section.look : 'Glow') : AUTO;
         if (look !== AUTO) return look;
         if (m.beat < 0 || !s.looks.length) return 'Glow';
         return s.looks[Math.floor(m.bar / Math.max(1, s.barsPerLook)) % s.looks.length];
@@ -213,13 +217,16 @@
             $('barCount').textContent = '-';
             $('beatCount').textContent = '-';
         } else {
-            const colours = s.colours.length ? s.colours : ['#888888'];
+            const section = sectionAt(s, time);
+            const colours = section && section.colours && section.colours.length ? section.colours : s.colours.length ? s.colours : ['#888888'];
             light.style.backgroundColor = colours[m.beatIndex % colours.length];
             light.style.opacity = (0.25 + 0.75 * Math.exp(-m.beatPhase * 4)).toFixed(2);
             $('barCount').textContent = m.bar + 1;
             $('beatCount').textContent = (m.beatIndex % s.beatsPerBar + s.beatsPerBar) % s.beatsPerBar + 1;
         }
         $('lookName').textContent = lookLabel(lookAt(s, time));
+        const section = sectionAt(s, time);
+        $('sectionLabel').textContent = section && section.label ? '(' + section.label + ')' : '';
     }
     requestAnimationFrame(animate);
 
@@ -352,17 +359,11 @@
         const rows = $('sections');
         rows.innerHTML = '';
         if (!s.sections.length) {
-            rows.innerHTML = '<tr><td colspan="3" class="small text-muted">No sections: the looks take turns.</td></tr>';
+            rows.innerHTML = '<tr><td colspan="6" class="small text-muted">No sections: the looks take turns.</td></tr>';
         }
         s.sections.forEach((section, index) => {
             const row = document.createElement('tr');
-            const time = document.createElement('input');
-            time.type = 'number';
-            time.step = '0.01';
-            time.min = '0';
-            time.className = 'form-control form-control-sm';
-            time.value = section.start;
-            time.addEventListener('change', () => { section.start = Number(time.value) || 0; sortSections(); });
+            const time = timeInput(section.start, value => { section.start = value; sortSections(); });
             const select = document.createElement('select');
             select.className = 'form-select form-select-sm';
             select.add(new Option('Take turns', AUTO));
@@ -380,11 +381,57 @@
             remove.className = 'btn btn-sm btn-outline-danger';
             remove.textContent = '×';
             remove.addEventListener('click', () => { s.sections.splice(index, 1); drawTuner(); });
-            [time, select].forEach(input => { const cell = row.insertCell(); cell.appendChild(input); });
+            const label = document.createElement('input');
+            label.type = 'text';
+            label.className = 'form-control form-control-sm';
+            label.placeholder = 'e.g. Glinda';
+            label.value = section.label || '';
+            label.addEventListener('change', () => { section.label = label.value.trim() || null; });
+            const bpm = document.createElement('input');
+            bpm.type = 'number';
+            bpm.step = '0.01';
+            bpm.className = 'form-control form-control-sm';
+            bpm.placeholder = 'song\'s';
+            bpm.value = section.bpm || '';
+            bpm.addEventListener('change', () => { section.bpm = Number(bpm.value) || null; });
+            [time, select, label, swatches(section), bpm].forEach(input => { const cell = row.insertCell(); cell.appendChild(input); });
             const buttons = row.insertCell();
             buttons.append(go, remove);
             rows.appendChild(row);
         });
+
+        const momentRows = $('moments');
+        momentRows.innerHTML = '';
+        if (!s.moments.length) {
+            momentRows.innerHTML = '<tr><td colspan="4" class="small text-muted">No moments.</td></tr>';
+        }
+        s.moments.forEach((m, index) => {
+            const row = document.createElement('tr');
+            const time = timeInput(m.time, value => { m.time = value; sortMoments(); });
+            const select = document.createElement('select');
+            select.className = 'form-select form-select-sm';
+            for (const kind of momentKinds) select.add(new Option(kind.label, kind.name));
+            select.value = m.kind;
+            select.title = (momentKinds.find(k => k.name === m.kind) || {}).description || '';
+            select.addEventListener('change', () => { m.kind = select.value; drawTuner(); });
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'btn btn-sm btn-outline-secondary me-1';
+            go.textContent = 'Go';
+            go.addEventListener('click', () => { if (playerReady) player.seekTo(Math.max(0, m.time - 3), true); });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-sm btn-outline-danger';
+            remove.textContent = '×';
+            remove.addEventListener('click', () => { s.moments.splice(index, 1); drawTuner(); });
+            [time, select, swatches(m)].forEach(input => { const cell = row.insertCell(); cell.appendChild(input); });
+            row.insertCell().append(go, remove);
+            momentRows.appendChild(row);
+        });
+        const momentSelect = $('addMomentSelect');
+        if (!momentSelect.options.length) {
+            for (const kind of momentKinds) momentSelect.add(new Option(kind.label, kind.name));
+        }
 
         const colours = $('colours');
         colours.innerHTML = '';
@@ -411,6 +458,92 @@
         removeColour.addEventListener('click', () => { s.colours.pop(); drawTuner(); });
         colours.append(addColour, removeColour);
     }
+
+    // A time in the video as m:ss.xx (typed that way or as seconds)
+    function formatTime(seconds) {
+        const minutes = Math.floor(seconds / 60);
+        return minutes + ':' + (seconds - minutes * 60).toFixed(2).padStart(5, '0');
+    }
+
+    function parseTime(text) {
+        const parts = String(text).trim().split(':');
+        const value = parts.length === 2 ? Number(parts[0]) * 60 + Number(parts[1]) : Number(parts[0]);
+        return Number.isFinite(value) ? Math.max(0, Math.round(value * 100) / 100) : null;
+    }
+
+    function timeInput(seconds, changed) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.className = 'form-control form-control-sm';
+        input.value = formatTime(seconds);
+        input.title = 'Minutes:seconds into the video';
+        input.addEventListener('change', () => {
+            const value = parseTime(input.value);
+            if (value === null) input.value = formatTime(seconds); else changed(value);
+        });
+        return input;
+    }
+
+    // Colour pickers for a section's or moment's own colours (none means the song's or the section's)
+    function swatches(owner) {
+        const box = document.createElement('div');
+        box.className = 'swatches d-flex flex-wrap align-items-center gap-1';
+        const colours = owner.colours || [];
+        colours.forEach((colour, index) => {
+            const input = document.createElement('input');
+            input.type = 'color';
+            input.value = colour;
+            input.title = 'Right-click to remove';
+            input.addEventListener('input', () => { owner.colours[index] = input.value; });
+            input.addEventListener('contextmenu', event => {
+                event.preventDefault();
+                owner.colours.splice(index, 1);
+                if (!owner.colours.length) owner.colours = null;
+                drawTuner();
+            });
+            box.appendChild(input);
+        });
+        if (!colours.length) {
+            const note = document.createElement('span');
+            note.className = 'small text-muted';
+            note.textContent = 'usual';
+            box.appendChild(note);
+        }
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'btn btn-sm btn-outline-secondary py-0';
+        add.textContent = '+';
+        add.title = 'Add a colour';
+        add.addEventListener('click', () => {
+            owner.colours = [...colours, colours.length ? colours[colours.length - 1] : (editing.colours[0] || '#ffffff')];
+            drawTuner();
+        });
+        box.appendChild(add);
+        return box;
+    }
+
+    function sortMoments() {
+        editing.moments.sort((a, b) => a.time - b.time);
+        drawTuner();
+    }
+
+    $('addMoment').addEventListener('click', () => {
+        if (!playerReady) return;
+        sample();
+        editing.moments.push({ time: Math.round(videoTime() * 100) / 100, kind: $('addMomentSelect').value, colours: null });
+        sortMoments();
+    });
+
+    document.querySelectorAll('[data-shift]').forEach(button => button.addEventListener('click', () => {
+        const by = Number(button.dataset.shift);
+        const move = t => Math.max(0, Math.round((t + by) * 100) / 100);
+        editing.firstBeat = move(editing.firstBeat);
+        editing.sections.forEach(section => { if (section.start > 0) section.start = move(section.start); });
+        editing.moments.forEach(m => { m.time = move(m.time); });
+        drawTuner();
+        $('saveStatus').textContent = 'Moved: press Save to keep it.';
+    }));
 
     function sortSections() {
         editing.sections.sort((a, b) => a.start - b.start);
@@ -476,7 +609,7 @@
         try {
             const saved = await post('/Songs/Save', {
                 id: '', title: $('newTitle').value, artist: $('newArtist').value, videoId: $('newVideo').value,
-                bpm: 120, firstBeat: 0, beatsPerBar: 4, barsPerLook: 8, colours: [], looks: [], sections: [],
+                bpm: 120, firstBeat: 0, beatsPerBar: 4, barsPerLook: 8, colours: [], looks: [], sections: [], moments: [],
             });
             $('newVideo').value = $('newTitle').value = $('newArtist').value = '';
             $('addSongCard').open = false;

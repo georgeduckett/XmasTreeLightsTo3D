@@ -27,7 +27,7 @@
                 <div id="beatLight" class="rounded-circle border" style="width:26px;height:26px"></div>
                 <span class="small text-muted">Bar <span id="barCount">-</span>, beat <span id="beatCount">-</span></span>
             </div>
-            <span class="small">Showing: <b id="lookName">-</b></span>
+            <span class="small">Showing: <b id="lookName">-</b> <span id="sectionLabel" class="text-muted"></span></span>
             <span id="treeStatus" class="small text-muted"></span>
             <div class="ms-auto d-flex align-items-center gap-1">
                 <span class="small me-1">Lights look</span>
@@ -84,13 +84,41 @@
                     <select id="addLookSelect" class="form-select form-select-sm w-auto"></select>
                     <button type="button" id="addLook" class="btn btn-outline-dark btn-sm">Add look</button>
                 </div>
-                <table class="table table-sm align-middle mb-2">
-                    <thead><tr><th style="width:9em">From</th><th>Look</th><th style="width:8em"></th></tr></thead>
-                    <tbody id="sections"></tbody>
-                </table>
+                <p class="small mb-1">
+                    Give a section its own colours for who's singing (Elphaba green, Glinda pink, say: leave them empty for the
+                    song's), a label to show here, and its own beats per minute if the song changes speed (the section's
+                    beat then starts where the section does).
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-2">
+                        <thead><tr><th style="width:7em">From</th><th style="width:10em">Look</th><th>Label</th><th>Colours</th><th style="width:5.5em">BPM</th><th style="width:6.5em"></th></tr></thead>
+                        <tbody id="sections"></tbody>
+                    </table>
+                </div>
                 <button type="button" id="addSection" class="btn btn-outline-dark btn-sm mb-4">Add a section here</button>
 
-                <h3 class="h6">3. Colours and video</h3>
+                <h3 class="h6">3. Moments</h3>
+                <p class="small">
+                    One-off things that happen at a point in the song, over the look: sweeping left on "jump to the left", lifting
+                    off on "look to the western sky". Pick one and press <b>Add it here</b> as the video gets to the moment.
+                </p>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-2">
+                        <thead><tr><th style="width:7em">At</th><th style="width:12em">Moment</th><th>Colours</th><th style="width:6.5em"></th></tr></thead>
+                        <tbody id="moments"></tbody>
+                    </table>
+                </div>
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <select id="addMomentSelect" class="form-select form-select-sm w-auto"></select>
+                    <button type="button" id="addMoment" class="btn btn-outline-dark btn-sm">Add it here</button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+                    <span class="small">If everything's a little early or late for this video, move all its timings:</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-shift="-0.1">0.1s earlier</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-shift="0.1">0.1s later</button>
+                </div>
+
+                <h3 class="h6">4. Colours and video</h3>
                 <div id="colours" class="d-flex flex-wrap align-items-center gap-2 mb-2"></div>
                 <div class="row g-2 mb-3">
                     <div class="col-md-4">
@@ -143,6 +171,7 @@
     .song-show .look-chip button { border: 0; background: none; padding: 0 .3rem; }
     .song-show #beatLight { transition: background-color .05s, opacity .2s; }
     .song-show details > summary { cursor: pointer; }
+    .song-show .swatches input[type=color] { width: 1.8rem; height: 1.6rem; padding: 1px; }
 </style>
 
 @section Scripts {
