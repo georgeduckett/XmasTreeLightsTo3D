@@ -28,6 +28,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         }
 
         private readonly List<Song> _builtIn;
+        private readonly Dictionary<string, SongSound> _sounds = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// The songs that come with the app, with their beats, sections and moments from SongData/(id).json (worked out
@@ -39,6 +40,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             foreach (var song in songs)
             {
                 song.BuiltIn = true;
+                LoadSound(Path.Combine(folder, song.Id + ".audio.json"), song);
                 var file = Path.Combine(folder, song.Id + ".json");
                 if (!File.Exists(file)) continue;
                 try
@@ -56,6 +58,32 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
                 }
             }
             return songs;
+        }
+
+        private void LoadSound(string file, Song song)
+        {
+            if (!File.Exists(file)) return;
+            try
+            {
+                if (SongSound.Load(file, JsonOptions) is { } sound) _sounds[song.Id] = sound;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Couldn't read {File}, so {Song}'s lights only follow its beat.", file, song.Title);
+            }
+        }
+
+        /// <summary>
+        /// How the song sounds through its video, and how many seconds later than that its timings have been moved (on the
+        /// page). Null for songs whose audio hasn't been analysed, or if the song's been given a different video.
+        /// </summary>
+        public (SongSound Sound, double Shift)? SoundOf(Song song)
+        {
+            if (!_sounds.TryGetValue(song.Id, out var sound)) return null;
+            var original = _builtIn.First(b => b.Id == song.Id);
+            if (original.VideoId != song.VideoId) return null;
+            var moved = original.Beats.Count > 0 && song.Beats.Count == original.Beats.Count ? song.Beats[^1] - original.Beats[^1] : 0;
+            return (sound, moved);
         }
 
         private sealed class SongData

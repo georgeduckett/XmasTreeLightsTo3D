@@ -1,7 +1,8 @@
 """
 The choreography for the songs that come with the Song Light Show: their sections (looks, colours, who's singing) and
 one-off moments (the songs without a function here are in songs/), timed against each song's audio. It reads each song's beat map from TreeLightsWeb/SongData/(id).json
-(made by analyse_song.py from the audio, exactly as the YouTube video plays it) and writes the sections and moments
+(made by analyse_song.py from the audio, exactly as the YouTube video plays it; sound_curves.py makes the .audio.json
+beside it, which the lights follow for the song's volume and voices) and writes the sections and moments
 back into it.
 
 Times here are seconds into the video, found by looking at the audio: where its loudness jumps, which bars repeat
@@ -98,67 +99,81 @@ def ex_wives():
     s.save()
 
 
-# ---- Defying Gravity (the film soundtrack): Elphaba green, Glinda pink, both, and the crowd's torches. Line times are
-# the soundtrack's timed lyrics (which match this audio); the lift-off is on the orchestra's big hit at 5:03.9 ----
+# ---- Defying Gravity (the film soundtrack). The lights are the singers: whoever's singing has the tree in their colour
+# (Elphaba green, Glinda pink), with a light that climbs and swells with their voice (the Voice look, from the song's
+# .audio.json) rather than moving on the beat, and two ribbons twining together when they sing together. It's staged on
+# what's being sung: eyes closing before the leap, streaks rushing up whenever she flies, the guards' and crowd's torches
+# below with Elphaba's green above them. Line times are the soundtrack's timed lyrics, which match this audio ----
 ELPHABA, GLINDA = '#10E030', '#FF3CA0'
-GREENS, PINKS, BOTH, TORCHES = [ELPHABA, '#70FF50'], [GLINDA, '#FFA0E0'], [ELPHABA, GLINDA], ['#FF6010', '#FFC020', ELPHABA]
+GREENS, PINKS, BOTH = [ELPHABA, '#60FF40'], [GLINDA, '#FFA0E0'], [ELPHABA, GLINDA]
+FLYING, MOB = [ELPHABA, '#C0FF60'], ['#FF4008', '#FFB020', ELPHABA]
 
 
 def defying_gravity():
     s = Song('defying-gravity')
-    x = dict(exact=True)  # the opening's sung freely, so sections start on the lines rather than bars
-    s.section(0, 'Glow', 'Glinda', PINKS)
-    s.section(5.86, 'Pulse', "Glinda: I hope you're happy", PINKS, **x)
-    s.section(13.38, 'Pulse', "Elphaba: I hope you're happy too", GREENS, **x)
-    s.section(22.59, 'Spin', 'Both', BOTH, **x)
-    s.moment(27.9, 'Shine', BOTH)
-    s.section(30.1, 'Glow', 'Both', BOTH, **x)
-    s.section(39.71, 'Glow', 'Glinda: Elphie, listen to me', PINKS, **x)
-    s.section(60.53, 'Glow', 'Elphaba', GREENS, **x)
-    s.section(76.2, 'Sparkle', 'Elphaba: Something has changed', GREENS)
-    s.section(106.6, 'Fill', 'Elphaba: Too late for second-guessing', GREENS)
-    s.section(116.09, 'Rise', 'Elphaba: Defying gravity', GREENS, **x)
-    s.moment(116.4, 'Sparkles', GREENS)
-    s.section(141.3, 'Glow', "Glinda: Can't I make you understand?", PINKS)
-    s.section(147.47, 'Bounce', "Elphaba: I'm through accepting limits", GREENS, **x)
-    s.section(169.4, 'Spiral', "Elphaba: I'd sooner buy defying gravity", GREENS)
-    s.moment(169.66, 'Sparkles', GREENS)
-    s.section(190.5, 'TakeTurns', 'Elphaba: Come with me', BOTH)
-    s.moment(197.9, 'Shine', BOTH)
-    s.section(209.5, 'Pulse', 'Together', BOTH)
-    s.section(221.0, 'Rise', 'Just you and I', BOTH)
-    s.section(235.3, 'Spin', "They'll never bring us down", BOTH)
-    s.moment(s.bar(235.3), 'Sparkles', BOTH)
-    s.section(242.3, 'Glow', 'Are you coming?', BOTH)
-    s.section(261.36, 'Pulse', "Glinda: I hope you're happy", PINKS, **x)
-    s.section(268.72, 'Pulse', 'Elphaba: You too', GREENS, **x)
-    s.section(273.33, 'TakeTurns', "Both: I hope you're happy", BOTH, **x)
-    s.section(287.1, 'Glow', 'My friend', BOTH)
-    s.section(294.2, 'Fill', 'Glinda: Leave her alone! It\'s me!', [GLINDA, '#FF7010'])
-    s.moment(303.88, 'LiftOff', GREENS)  # the orchestra's huge hit as she rises
-    s.section(303.88, 'Rise', 'Elphaba: So if you care to find me', GREENS, **x)
-    s.moment(309.94, 'Burst', GREENS)    # "look to the western sky"
-    s.section(322.0, 'Spiral', 'Elphaba: Flying free', GREENS)
-    s.section(333.9, 'Rise', 'Elphaba: Defying gravity', GREENS)
-    s.moment(335.3, 'Sparkles', GREENS)
-    s.section(346.0, 'Fill', 'Elphaba: Match them in renown', GREENS)
-    s.section(353.7, 'Spin', 'Elphaba: Unlimited', GREENS)
-    for t in (363.26, 372.27, 382.04):
-        s.moment(t, 'Shine', GREENS)
-    s.section(389.0, 'Rise', 'Elphaba: Nobody in all of Oz', GREENS)
-    s.moment(406.3, 'Shine', PINKS)
-    s.section(408.11, 'Sparkle', "Crowd: Look at her, she's wicked!", TORCHES, **x)
-    for t in (411.35, 415.39):
-        s.moment(t, 'Drop', TORCHES)
-    s.section(421.26, 'Finale', 'Elphaba', GREENS, **x)
-    s.moment(421.4, 'LiftOff', GREENS)
-    s.moment(424.79, 'Drop', TORCHES)
-    s.moment(438.64, 'Drop', TORCHES)
-    s.section(443.25, 'Finale', 'The last note', GREENS)
-    s.moment(446.8, 'Shine', GREENS)
+
+    def line(t, look, label, colours):
+        s.section(t, look, label, colours, exact=True)  # sung freely, so on the lines rather than the bars
+
+    # The quarrel: one, then the other, then both at once
+    line(0, 'Voice', 'Glinda: scolding', PINKS)
+    line(13.38, 'Voice', 'Elphaba: answering back', GREENS)
+    line(22.59, 'Duet', 'Both: quarrelling', BOTH)
+    line(39.4, 'Voice', 'Glinda: just say sorry', PINKS)
+    line(60.3, 'Voice', "Elphaba: I don't want it", GREENS)
+    # Something's changed: a dim green glow, growing, until she shuts her eyes and jumps
+    line(84.3, 'Aurora', 'Elphaba: something has changed', GREENS)
+    line(107.2, 'Swell', 'Elphaba: no going back', GREENS)
+    line(116.0, 'Voice', 'Elphaba: trusting her instincts', GREENS)
+    s.moment(120.41, 'CloseEyes')
+    s.moment(124.63, 'LiftOff', GREENS)
+    line(126.2, 'Soar', 'Elphaba: defying gravity', FLYING)
+    line(142.7, 'Voice', 'Glinda: delusions of grandeur', PINKS)
+    line(147.3, 'Spiral', 'Elphaba: no more limits', GREENS)
+    line(160.7, 'Voice', 'Elphaba: the love she lost', GREENS)
+    s.moment(173.64, 'Burst', FLYING)
+    line(173.5, 'Soar', 'Elphaba: defying gravity', FLYING)
+    # Asking Glinda along: green alone, then pink joins it
+    line(190.5, 'Voice', 'Elphaba: come with me', GREENS)
+    line(200.4, 'Duet', 'Elphaba: the two of them together', BOTH)
+    line(212.6, 'Voice', 'Elphaba: their dreams', GREENS)
+    line(215.8, 'Voice', 'Glinda: joining in', PINKS)
+    line(219.0, 'Duet', 'Both: just the two of us', BOTH)
+    line(231.0, 'Soar', 'Both: defying gravity', BOTH)
+    line(242.0, 'Aurora', 'Glinda has to choose', BOTH)
+    line(253.3, 'Voice', 'Elphaba: are you coming?', GREENS)
+    # The goodbye
+    line(261.2, 'Voice', 'Glinda: letting her go', PINKS)
+    s.moment(262.0, 'Bubble', PINKS)
+    line(268.6, 'Voice', 'Elphaba: you too', GREENS)
+    line(273.2, 'Duet', 'Both: goodbye, my friend', BOTH)
+    # The guards burst in: torches, with her green growing above them until it takes the whole tree on "me!"
+    line(293.6, 'Torches', "The guards! Elphaba: it's me you want", MOB)
+    line(303.88, 'Voice', "Elphaba: it's me!", FLYING)
+    s.moment(303.88, 'LiftOff', FLYING)
+    s.moment(310.75, 'SweepLeft', FLYING)  # west
+    line(321.6, 'Soar', 'Elphaba: flying free', FLYING)
+    line(340.6, 'Voice', 'Elphaba: flying high', FLYING)
+    line(346.5, 'Swell', "Elphaba: she'll be their equal", FLYING)
+    line(353.7, 'Soar', 'Flying', FLYING)
+    # Three long held notes, each climbing higher
+    line(363.1, 'Voice', 'Elphaba: unlimited', FLYING)
+    s.moment(380.95, 'Shine', FLYING)
+    line(389.0, 'Soar', 'Elphaba: nobody can stop her', FLYING)
+    line(399.0, 'Voice', "Elphaba: they'll never bring her down", FLYING)
+    line(406.2, 'Voice', 'Glinda: be happy', PINKS)
+    s.moment(406.2, 'Bubble', PINKS)
+    line(408.4, 'Torches', 'The crowd below, Elphaba above', MOB)
+    line(421.2, 'Soar', 'Elphaba: her battle cry', FLYING)
+    s.moment(421.4, 'LiftOff', FLYING)
+    line(434.0, 'Torches', 'The crowd: bring her down', MOB)
+    s.moment(438.64, 'Drop', MOB[:2])
+    line(442.8, 'Finale', 'Elphaba flies away', FLYING)
+    s.moment(442.9, 'LiftOff', FLYING)
+    s.moment(446.4, 'LiftOff', FLYING)  # the top of her last cry
     # The music cuts out at 7:30.3: so do the lights, then they come back softly
-    s.section(450.3, 'Off', None, GREENS, exact=True)
-    s.section(452.5, 'Glow', None, GREENS, exact=True)
+    line(450.3, 'Off', None, GREENS)
+    line(452.5, 'Glow', None, GREENS)
     s.save()
 
 
