@@ -1,0 +1,151 @@
+@{
+    ViewData["Title"] = "Song Light Show";
+}
+
+<div class="song-show mx-auto" style="max-width:960px">
+    <h1 class="display-6 text-center">Song Light Show</h1>
+    <p class="text-center">
+        Pick a song and its video plays here while the tree plays along, in time with the beat. Each song has its own colours
+        and moves between looks as it goes; the lights start when the video does, hold when it's paused, and finish with a
+        finale.
+    </p>
+
+    <div id="songList" class="mb-4"></div>
+
+    <div id="stage" class="d-none">
+        <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+            <h2 class="h4 mb-0"><span id="songTitle"></span> <small class="text-muted" id="songArtist"></small></h2>
+            <span id="tunedBadge" class="badge"></span>
+        </div>
+        <div class="ratio ratio-16x9 bg-dark rounded overflow-hidden">
+            <div id="player"></div>
+        </div>
+        <div id="videoError" class="alert alert-warning mt-2 d-none"></div>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 my-3">
+            <div class="d-flex align-items-center gap-2">
+                <div id="beatLight" class="rounded-circle border" style="width:26px;height:26px"></div>
+                <span class="small text-muted">Bar <span id="barCount">-</span>, beat <span id="beatCount">-</span></span>
+            </div>
+            <span class="small">Showing: <b id="lookName">-</b></span>
+            <span id="treeStatus" class="small text-muted"></span>
+            <div class="ms-auto d-flex align-items-center gap-1">
+                <span class="small me-1">Lights look</span>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="lightsLate" title="Run the lights further ahead of the video">late</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" id="lightsEarly" title="Run the lights less far ahead of the video">early</button>
+                <span class="small text-muted ms-1" id="leadText"></span>
+            </div>
+        </div>
+
+        <details id="tuner" class="card mb-4">
+            <summary class="card-header">Tune this song (line up the beat, choose looks and colours)</summary>
+            <div class="card-body">
+                <h3 class="h6">1. Tap along to find the beat</h3>
+                <p class="small">
+                    Play the video and, when the beat comes in, tap on the <b>first beat of a bar</b> (the "1" of "1, 2, 3, 4")
+                    and keep tapping on every beat for at least 8 beats. Use the button or press <kbd>Space</kbd>. You can stop
+                    and tap again later in the song: the more beats you tap, across more of the song, the more exactly the
+                    lights keep in time to the end. The lights glow gently before the first beat you tapped.
+                </p>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <button type="button" id="tap" class="btn btn-dark btn-lg px-5">Tap</button>
+                    <button type="button" id="clearTaps" class="btn btn-outline-secondary btn-sm">Start again</button>
+                    <span id="tapResult" class="small text-muted">No taps yet.</span>
+                    <button type="button" id="useTaps" class="btn btn-outline-dark btn-sm" disabled>Use this beat</button>
+                </div>
+                <div class="row g-2 mb-4">
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-0" for="bpm">Beats per minute</label>
+                        <input type="number" id="bpm" class="form-control form-control-sm" step="0.01" min="30" max="300" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-0" for="firstBeat">First beat (seconds in)</label>
+                        <input type="number" id="firstBeat" class="form-control form-control-sm" step="0.01" min="0" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-0" for="beatsPerBar">Beats in a bar</label>
+                        <input type="number" id="beatsPerBar" class="form-control form-control-sm" min="2" max="12" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-0" for="barsPerLook">Bars per look</label>
+                        <input type="number" id="barsPerLook" class="form-control form-control-sm" min="1" max="64" />
+                    </div>
+                </div>
+
+                <h3 class="h6">2. Looks</h3>
+                <p class="small">
+                    Without sections, these take turns, a look every few bars (as set above). Add sections to say exactly
+                    where the looks change, e.g. the intro, the chorus and the finale: press <b>Add a section here</b> as the
+                    video gets to each part (it snaps to the nearest bar). A section set to <b>Take turns</b> goes back to the
+                    looks taking turns.
+                </p>
+                <div id="looks" class="d-flex flex-wrap gap-2 mb-2"></div>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <select id="addLookSelect" class="form-select form-select-sm w-auto"></select>
+                    <button type="button" id="addLook" class="btn btn-outline-dark btn-sm">Add look</button>
+                </div>
+                <table class="table table-sm align-middle mb-2">
+                    <thead><tr><th style="width:9em">From</th><th>Look</th><th style="width:8em"></th></tr></thead>
+                    <tbody id="sections"></tbody>
+                </table>
+                <button type="button" id="addSection" class="btn btn-outline-dark btn-sm mb-4">Add a section here</button>
+
+                <h3 class="h6">3. Colours and video</h3>
+                <div id="colours" class="d-flex flex-wrap align-items-center gap-2 mb-2"></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0" for="editTitle">Title</label>
+                        <input type="text" id="editTitle" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0" for="editArtist">Artist or musical</label>
+                        <input type="text" id="editArtist" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small mb-0" for="editVideo">YouTube link or video id</label>
+                        <input type="text" id="editVideo" class="form-control form-control-sm" />
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="saveSong" class="btn btn-dark">Save</button>
+                    <button type="button" id="deleteSong" class="btn btn-outline-danger"></button>
+                    <span id="saveStatus" class="small text-muted align-self-center"></span>
+                </div>
+            </div>
+        </details>
+    </div>
+
+    <details class="card mb-4" id="addSongCard">
+        <summary class="card-header">Add your own song</summary>
+        <div class="card-body">
+            <p class="small">
+                Paste a YouTube link. Official audio or lyric videos work best (music videos often have a talking bit at
+                the start). Then play it and tap along to find its beat.
+            </p>
+            <div class="row g-2">
+                <div class="col-md-5"><input type="text" id="newVideo" class="form-control" placeholder="YouTube link" aria-label="YouTube link" /></div>
+                <div class="col-md-3"><input type="text" id="newTitle" class="form-control" placeholder="Title" aria-label="Title" /></div>
+                <div class="col-md-3"><input type="text" id="newArtist" class="form-control" placeholder="Artist or musical" aria-label="Artist or musical" /></div>
+                <div class="col-md-1"><button type="button" id="addSong" class="btn btn-dark w-100">Add</button></div>
+            </div>
+            <p id="addStatus" class="small text-danger mt-2 mb-0"></p>
+        </div>
+    </details>
+
+    <p class="text-center"><a class="text-dark" asp-area="" asp-controller="Home" asp-action="StopAnimation">Stop Animation</a></p>
+</div>
+
+<style>
+    .song-show .song-tile { text-align: left; border: 1px solid #ccc; border-radius: .5rem; padding: .5rem .75rem; background: #fff; width: 15rem; }
+    .song-show .song-tile.active { border-color: #212529; box-shadow: 0 0 0 2px #212529; }
+    .song-show .song-tile .dots span { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; margin-right: 2px; }
+    .song-show .look-chip { border: 1px solid #aaa; border-radius: 1rem; padding: .1rem .2rem .1rem .6rem; font-size: .85rem; }
+    .song-show .look-chip button { border: 0; background: none; padding: 0 .3rem; }
+    .song-show #beatLight { transition: background-color .05s, opacity .2s; }
+    .song-show details > summary { cursor: pointer; }
+</style>
+
+@section Scripts {
+    <script>window.songShowStart = @Json.Serialize(ViewData["Song"] as string);</script>
+    <script src="~/js/songshow.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,494 @@
+// The Song Light Show page: lists the songs, plays the chosen one's YouTube video, and tells the server where the video
+// is (a few times a second, and straight away when it's played, paused, moved or ends) so the lights keep in time with it.
+// It also has the tools to tune a song (tap along to find its beat, choose its looks, sections and colours) and to add
+// new songs.
+(() => {
+    const $ = id => document.getElementById(id);
+    const AUTO = 'Auto';
+    let songs = [], looks = [], lightsLead = 150;
+    let song = null;        // the song showing (as saved)
+    let editing = null;     // a copy of it being changed in the tuner
+    let player = null, playerReady = false, pendingVideo = null;
+    let lastSample = { time: 0, at: performance.now(), playing: false };
+    let taps = [];
+
+    // ----- Talking to the server -----
+
+    async function post(url, body) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(await response.text() || response.statusText);
+        return response.json();
+    }
+
+    async function load() {
+        const response = await fetch('/Songs/List', { cache: 'no-store' });
+        const data = await response.json();
+        songs = data.songs;
+        looks = data.looks;
+        lightsLead = data.lightsLeadMs;
+        showLead();
+        drawSongList();
+    }
+
+    function playerState() {
+        if (!player || !playerReady || !song) return null;
+        const state = player.getPlayerState();
+        return {
+            songId: song.id,
+            seconds: player.getCurrentTime() || 0,
+            playing: state === YT.PlayerState.PLAYING,
+            ended: state === YT.PlayerState.ENDED,
+        };
+    }
+
+    let sending = false;
+    async function sendPosition(start) {
+        const position = playerState();
+        if (!position || (sending && !start)) return;
+        sending = true;
+        try {
+            const result = await post('/Songs/Position', { ...position, start: !!start });
+            $('treeStatus').textContent = result.showing ? '' : 'The tree is showing something else: press play again to bring it back.';
+        } catch (err) {
+            $('treeStatus').textContent = "Couldn't reach the tree: " + err.message;
+        } finally {
+            sending = false;
+        }
+    }
+    setInterval(() => sendPosition(false), 400);
+
+    // ----- The song list -----
+
+    function drawSongList() {
+        const list = $('songList');
+        list.innerHTML = '';
+        const groups = [...new Set(songs.map(s => s.group))];
+        for (const group of groups) {
+            const heading = document.createElement('h2');
+            heading.className = 'h5 mt-3';
+            heading.textContent = group;
+            list.appendChild(heading);
+            const row = document.createElement('div');
+            row.className = 'd-flex flex-wrap gap-2';
+            for (const s of songs.filter(x => x.group === group)) {
+                const tile = document.createElement('button');
+                tile.type = 'button';
+                tile.className = 'song-tile' + (song && song.id === s.id ? ' active' : '');
+                tile.innerHTML = '<div class="fw-bold"></div><div class="small text-muted"></div><div class="dots mt-1"></div>';
+                tile.children[0].textContent = s.title;
+                tile.children[1].textContent = s.artist + (s.tuned ? '' : ' · not tuned yet');
+                for (const colour of s.colours) {
+                    const dot = document.createElement('span');
+                    dot.style.background = colour;
+                    dot.style.border = '1px solid #999';
+                    tile.children[2].appendChild(dot);
+                }
+                tile.addEventListener('click', () => {
+                    choose(s.id, true);
+                    $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+                row.appendChild(tile);
+            }
+            list.appendChild(row);
+        }
+    }
+
+    function choose(id, play) {
+        const found = songs.find(s => s.id === id);
+        if (!found) return;
+        const videoChanged = !song || song.videoId !== found.videoId;
+        song = found;
+        editing = structuredClone(found);
+        taps = [];
+        $('stage').classList.remove('d-none');
+        $('songTitle').textContent = song.title;
+        $('songArtist').textContent = song.artist;
+        const badge = $('tunedBadge');
+        badge.className = 'badge ' + (song.tuned ? 'bg-success' : 'bg-warning text-dark');
+        badge.textContent = song.tuned ? 'Beat tuned' : 'Beat not tuned yet: tap along below';
+        $('videoError').classList.add('d-none');
+        history.replaceState(null, '', '?song=' + encodeURIComponent(song.id));
+        drawSongList();
+        drawTuner();
+        showTaps();
+        if (videoChanged) loadVideo(song.videoId, play);
+        else if (play && playerReady) player.playVideo();
+    }
+
+    // ----- The video -----
+
+    window.onYouTubeIframeAPIReady = () => {
+        player = new YT.Player('player', {
+            playerVars: { rel: 0, playsinline: 1 },
+            events: {
+                onReady: () => {
+                    playerReady = true;
+                    if (pendingVideo) {
+                        loadVideo(pendingVideo.id, pendingVideo.play);
+                        pendingVideo = null;
+                    }
+                },
+                onStateChange: event => {
+                    sample();
+                    sendPosition(event.data === YT.PlayerState.PLAYING);
+                },
+                onError: event => {
+                    const box = $('videoError');
+                    box.classList.remove('d-none');
+                    box.textContent = event.data === 101 || event.data === 150
+                        ? "This video's owner doesn't let it play on other sites. Find another upload of the song on YouTube (an official audio or lyric video often works) and paste its link under Tune this song."
+                        : "YouTube couldn't play this video (error " + event.data + "). Check the link under Tune this song.";
+                },
+            },
+        });
+    };
+
+    function loadVideo(id, play) {
+        if (!playerReady) {
+            pendingVideo = { id, play };
+            return;
+        }
+        if (play) player.loadVideoById(id); else player.cueVideoById(id);
+    }
+
+    (() => {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+    })();
+
+    // The video's time, worked out smoothly between readings (YouTube's own only moves on every so often)
+    function sample() {
+        if (!player || !playerReady) return;
+        const playing = player.getPlayerState() === YT.PlayerState.PLAYING;
+        lastSample = { time: player.getCurrentTime() || 0, at: performance.now(), playing };
+    }
+    setInterval(sample, 250);
+
+    function videoTime() {
+        return lastSample.time + (lastSample.playing ? (performance.now() - lastSample.at) / 1000 : 0);
+    }
+
+    // ----- What the lights are doing (worked out here the same way as on the server, to show on the page) -----
+
+    function moment(s, time) {
+        const beat = (time - s.firstBeat) * s.bpm / 60;
+        const beatIndex = Math.floor(beat);
+        const bar = Math.floor(beat / s.beatsPerBar);
+        return { beat, beatIndex, beatPhase: beat - beatIndex, bar };
+    }
+
+    function lookAt(s, time) {
+        const m = moment(s, time);
+        let look = AUTO;
+        if (s.sections.length) {
+            look = 'Glow';
+            for (const section of s.sections) {
+                if (section.start <= time) look = section.look; else break;
+            }
+        }
+        if (look !== AUTO) return look;
+        if (m.beat < 0 || !s.looks.length) return 'Glow';
+        return s.looks[Math.floor(m.bar / Math.max(1, s.barsPerLook)) % s.looks.length];
+    }
+
+    function lookLabel(name) {
+        if (name === AUTO) return 'Take turns';
+        return (looks.find(l => l.name === name) || { label: name }).label;
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const s = editing;
+        if (!s || !playerReady) return;
+        const time = videoTime();
+        const m = moment(s, time);
+        const light = $('beatLight');
+        if (m.beat < 0) {
+            light.style.backgroundColor = 'transparent';
+            $('barCount').textContent = '-';
+            $('beatCount').textContent = '-';
+        } else {
+            const colours = s.colours.length ? s.colours : ['#888888'];
+            light.style.backgroundColor = colours[m.beatIndex % colours.length];
+            light.style.opacity = (0.25 + 0.75 * Math.exp(-m.beatPhase * 4)).toFixed(2);
+            $('barCount').textContent = m.bar + 1;
+            $('beatCount').textContent = (m.beatIndex % s.beatsPerBar + s.beatsPerBar) % s.beatsPerBar + 1;
+        }
+        $('lookName').textContent = lookLabel(lookAt(s, time));
+    }
+    requestAnimationFrame(animate);
+
+    // ----- How far ahead the lights run -----
+
+    function showLead() {
+        $('leadText').textContent = `(lights ${lightsLead} ms ahead)`;
+    }
+
+    async function changeLead(by) {
+        lightsLead += by;
+        showLead();
+        try {
+            lightsLead = (await post('/Songs/LightsLead?milliseconds=' + lightsLead)).lightsLeadMs;
+            showLead();
+        } catch { }
+    }
+    $('lightsLate').addEventListener('click', () => changeLead(25));
+    $('lightsEarly').addEventListener('click', () => changeLead(-25));
+
+    // ----- Tapping along -----
+
+    // Fits a straight line through the taps (beat number against time), working out which beat each tap was from the fit so
+    // far (so taps can stop and start again later in the song) and leaving out taps too far off the beat
+    function fitTaps() {
+        if (taps.length < 2) return null;
+        const diffs = [];
+        for (let i = 1; i < Math.min(taps.length, 9); i++) {
+            const d = taps[i] - taps[i - 1];
+            if (d > 0.2 && d < 2) diffs.push(d);
+        }
+        if (!diffs.length) return null;
+        diffs.sort((a, b) => a - b);
+        let period = diffs[Math.floor(diffs.length / 2)];
+        let start = taps[0];
+        const points = [[0, taps[0]]];
+        for (let i = 1; i < taps.length; i++) {
+            const n = Math.round((taps[i] - start) / period);
+            const off = Math.abs(taps[i] - (start + n * period));
+            if (n <= 0 || off > period * 0.35 || points.some(p => p[0] === n)) continue;
+            points.push([n, taps[i]]);
+            if (points.length >= 3) [start, period] = line(points);
+        }
+        if (points.length < 4) return { count: points.length };
+        return { count: points.length, start, period, bpm: 60 / period };
+    }
+
+    function line(points) {
+        const n = points.length;
+        const mx = points.reduce((a, p) => a + p[0], 0) / n, my = points.reduce((a, p) => a + p[1], 0) / n;
+        let sxy = 0, sxx = 0;
+        for (const [x, y] of points) { sxy += (x - mx) * (y - my); sxx += (x - mx) * (x - mx); }
+        const slope = sxy / sxx;
+        return [my - slope * mx, slope];
+    }
+
+    function tap() {
+        if (!song || !playerReady) return;
+        sample();
+        taps.push(videoTime());
+        showTaps();
+        const button = $('tap');
+        button.classList.replace('btn-dark', 'btn-secondary');
+        setTimeout(() => button.classList.replace('btn-secondary', 'btn-dark'), 80);
+    }
+
+    function showTaps() {
+        const fit = fitTaps();
+        const result = $('tapResult');
+        $('useTaps').disabled = !(fit && fit.bpm);
+        if (!taps.length) result.textContent = 'No taps yet.';
+        else if (!fit || !fit.bpm) result.textContent = `${taps.length} tap${taps.length === 1 ? '' : 's'}: keep going…`;
+        else result.textContent = `${fit.count} beats: ${fit.bpm.toFixed(2)} beats a minute, first beat at ${fit.start.toFixed(2)}s.`;
+    }
+
+    // (A click from the keyboard is left to the Space handler below, so a tap isn't counted twice)
+    $('tap').addEventListener('click', event => { if (event.detail !== 0) tap(); });
+    document.addEventListener('keydown', event => {
+        if (event.code !== 'Space' || !$('tuner').open) return;
+        // (Space taps wherever the focus is, unless it's somewhere to type)
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+        event.preventDefault();
+        if (!event.repeat) tap();
+    });
+    $('clearTaps').addEventListener('click', () => { taps = []; showTaps(); });
+    $('useTaps').addEventListener('click', () => {
+        const fit = fitTaps();
+        if (!fit || !fit.bpm) return;
+        editing.bpm = Math.round(fit.bpm * 100) / 100;
+        editing.firstBeat = Math.round(Math.max(0, fit.start) * 100) / 100;
+        editing.tuned = true;
+        drawTuner();
+        save('Beat saved.');
+    });
+
+    // ----- The rest of the tuner -----
+
+    function drawTuner() {
+        const s = editing;
+        $('bpm').value = s.bpm;
+        $('firstBeat').value = s.firstBeat;
+        $('beatsPerBar').value = s.beatsPerBar;
+        $('barsPerLook').value = s.barsPerLook;
+        $('editTitle').value = s.title;
+        $('editArtist').value = s.artist;
+        $('editVideo').value = s.videoId;
+        $('deleteSong').textContent = s.builtIn ? 'Put back as it came' : 'Delete song';
+        $('saveStatus').textContent = '';
+
+        const lookList = $('looks');
+        lookList.innerHTML = '';
+        s.looks.forEach((name, index) => {
+            const chip = document.createElement('span');
+            chip.className = 'look-chip';
+            chip.title = (looks.find(l => l.name === name) || {}).description || '';
+            chip.append(lookLabel(name));
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Remove ' + lookLabel(name));
+            remove.addEventListener('click', () => { s.looks.splice(index, 1); drawTuner(); });
+            chip.appendChild(remove);
+            lookList.appendChild(chip);
+        });
+        const addSelect = $('addLookSelect');
+        if (!addSelect.options.length) {
+            for (const look of looks) addSelect.add(new Option(look.label, look.name));
+        }
+
+        const rows = $('sections');
+        rows.innerHTML = '';
+        if (!s.sections.length) {
+            rows.innerHTML = '<tr><td colspan="3" class="small text-muted">No sections: the looks take turns.</td></tr>';
+        }
+        s.sections.forEach((section, index) => {
+            const row = document.createElement('tr');
+            const time = document.createElement('input');
+            time.type = 'number';
+            time.step = '0.01';
+            time.min = '0';
+            time.className = 'form-control form-control-sm';
+            time.value = section.start;
+            time.addEventListener('change', () => { section.start = Number(time.value) || 0; sortSections(); });
+            const select = document.createElement('select');
+            select.className = 'form-select form-select-sm';
+            select.add(new Option('Take turns', AUTO));
+            for (const look of looks) select.add(new Option(look.label, look.name));
+            select.value = section.look;
+            select.title = (looks.find(l => l.name === section.look) || {}).description || '';
+            select.addEventListener('change', () => { section.look = select.value; drawTuner(); });
+            const go = document.createElement('button');
+            go.type = 'button';
+            go.className = 'btn btn-sm btn-outline-secondary me-1';
+            go.textContent = 'Go';
+            go.addEventListener('click', () => { if (playerReady) player.seekTo(Math.max(0, section.start - 2), true); });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-sm btn-outline-danger';
+            remove.textContent = '×';
+            remove.addEventListener('click', () => { s.sections.splice(index, 1); drawTuner(); });
+            [time, select].forEach(input => { const cell = row.insertCell(); cell.appendChild(input); });
+            const buttons = row.insertCell();
+            buttons.append(go, remove);
+            rows.appendChild(row);
+        });
+
+        const colours = $('colours');
+        colours.innerHTML = '';
+        s.colours.forEach((colour, index) => {
+            const input = document.createElement('input');
+            input.type = 'color';
+            input.className = 'form-control form-control-color';
+            input.value = colour;
+            input.addEventListener('input', () => { s.colours[index] = input.value; });
+            input.addEventListener('contextmenu', event => { event.preventDefault(); s.colours.splice(index, 1); drawTuner(); });
+            input.title = 'Right-click to remove';
+            colours.appendChild(input);
+        });
+        const addColour = document.createElement('button');
+        addColour.type = 'button';
+        addColour.className = 'btn btn-sm btn-outline-dark';
+        addColour.textContent = '+ colour';
+        addColour.addEventListener('click', () => { s.colours.push('#ffffff'); drawTuner(); });
+        const removeColour = document.createElement('button');
+        removeColour.type = 'button';
+        removeColour.className = 'btn btn-sm btn-outline-secondary';
+        removeColour.textContent = '− colour';
+        removeColour.disabled = s.colours.length <= 1;
+        removeColour.addEventListener('click', () => { s.colours.pop(); drawTuner(); });
+        colours.append(addColour, removeColour);
+    }
+
+    function sortSections() {
+        editing.sections.sort((a, b) => a.start - b.start);
+        drawTuner();
+    }
+
+    $('bpm').addEventListener('change', () => { editing.bpm = Number($('bpm').value) || editing.bpm; });
+    $('firstBeat').addEventListener('change', () => { editing.firstBeat = Math.max(0, Number($('firstBeat').value) || 0); });
+    $('beatsPerBar').addEventListener('change', () => { editing.beatsPerBar = Math.round(Number($('beatsPerBar').value)) || 4; });
+    $('barsPerLook').addEventListener('change', () => { editing.barsPerLook = Math.round(Number($('barsPerLook').value)) || 8; });
+    $('editTitle').addEventListener('change', () => { editing.title = $('editTitle').value; });
+    $('editArtist').addEventListener('change', () => { editing.artist = $('editArtist').value; });
+    $('editVideo').addEventListener('change', () => { editing.videoId = $('editVideo').value; });
+
+    $('addLook').addEventListener('click', () => { editing.looks.push($('addLookSelect').value); drawTuner(); });
+
+    $('addSection').addEventListener('click', () => {
+        if (!playerReady) return;
+        sample();
+        let time = videoTime();
+        // Snap to the nearest bar (once the beat's going)
+        const barLength = editing.beatsPerBar * 60 / editing.bpm;
+        if (time > editing.firstBeat) {
+            time = editing.firstBeat + Math.round((time - editing.firstBeat) / barLength) * barLength;
+        }
+        editing.sections.push({ start: Math.round(time * 100) / 100, look: lookAt(editing, time + 0.01) === 'Glow' ? 'Pulse' : AUTO });
+        sortSections();
+    });
+
+    async function save(message) {
+        const status = $('saveStatus');
+        try {
+            const saved = await post('/Songs/Save', editing);
+            await load();
+            choose(saved.id, false);
+            $('saveStatus').textContent = message || 'Saved.';
+        } catch (err) {
+            status.textContent = "Couldn't save: " + err.message;
+        }
+    }
+    $('saveSong').addEventListener('click', () => save());
+
+    $('deleteSong').addEventListener('click', async () => {
+        const builtIn = editing.builtIn;
+        if (!confirm(builtIn ? `Put ${editing.title} back as it came (losing its tuning)?` : `Delete ${editing.title}?`)) return;
+        await post('/Songs/Delete?id=' + encodeURIComponent(editing.id));
+        const id = editing.id;
+        await load();
+        if (builtIn) choose(id, false);
+        else {
+            song = editing = null;
+            $('stage').classList.add('d-none');
+            if (playerReady) player.stopVideo();
+            history.replaceState(null, '', location.pathname);
+        }
+    });
+
+    // ----- Adding a song -----
+
+    $('addSong').addEventListener('click', async () => {
+        const status = $('addStatus');
+        status.textContent = '';
+        try {
+            const saved = await post('/Songs/Save', {
+                id: '', title: $('newTitle').value, artist: $('newArtist').value, videoId: $('newVideo').value,
+                bpm: 120, firstBeat: 0, beatsPerBar: 4, barsPerLook: 8, colours: [], looks: [], sections: [],
+            });
+            $('newVideo').value = $('newTitle').value = $('newArtist').value = '';
+            $('addSongCard').open = false;
+            await load();
+            choose(saved.id, true);
+            $('tuner').open = true;
+        } catch (err) {
+            status.textContent = err.message;
+        }
+    });
+
+    load().then(() => {
+        if (window.songShowStart) choose(window.songShowStart, false);
+    });
+})();
