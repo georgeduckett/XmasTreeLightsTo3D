@@ -19,6 +19,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         public string Group { get; set; } = SongLibrary.YourSongsGroup;
         public string VideoId { get; set; } = "";
         public double Bpm { get; set; } = 120;
+        /// <summary>
+        /// Every beat's time (seconds into the video), found from the song's audio so the beat follows the song even where
+        /// it speeds up or slows down. Empty to use <see cref="Bpm"/> and <see cref="FirstBeat"/> (a steady beat) instead.
+        /// </summary>
+        public List<double> Beats { get; set; } = [];
+        /// <summary>Which of <see cref="Beats"/> start a bar (their indexes, in order).</summary>
+        public List<int> Downbeats { get; set; } = [];
         /// <summary>Seconds into the video that a bar starts (any bar: the first one heard is best).</summary>
         public double FirstBeat { get; set; }
         public int BeatsPerBar { get; set; } = 4;

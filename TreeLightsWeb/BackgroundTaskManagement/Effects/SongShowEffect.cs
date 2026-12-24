@@ -95,8 +95,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 }
                 sectionIndex = SectionAt(song, time);
                 var section = sectionIndex < 0 ? null : song.Sections[sectionIndex];
-                moment = section?.Bpm is { } bpm
-                    ? MomentAt(time, section.Start, bpm, song.BeatsPerBar)
+                moment = section?.Bpm is { } bpm ? MomentAt(time, section.Start, bpm, song.BeatsPerBar)
+                    : song.Beats.Count >= 2 ? MomentFromBeats(time, song.Beats, song.Downbeats, song.BeatsPerBar)
                     : MomentAt(time, song.FirstBeat, song.Bpm, song.BeatsPerBar);
                 look = LookAt(song, section, moment);
                 if (section?.Colours is { Count: > 0 } own) colours = ToRgb(own);
@@ -174,6 +174,54 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var bars = beat / beatsPerBar;
             var bar = (long)Math.Floor(bars);
             return new Moment(time, beat, beatIndex, (float)(beat - beatIndex), bar, (float)(bars - bar), beatsPerBar);
+        }
+
+        /// <summary>
+        /// Where the song is from its beat map: between which beats (and how far between them), and in which bar (bars start
+        /// at the downbeats, and can be any number of beats long). Before the first beat and after the last, the beat carries
+        /// on at the speed of the first or last beats.
+        /// </summary>
+        private static Moment MomentFromBeats(double time, List<double> beats, List<int> downbeats, int beatsPerBar)
+        {
+            var n = beats.Count;
+            double beat;
+            var at = beats.BinarySearch(time);
+            var i = at >= 0 ? at : ~at - 1; // the last beat at or before the time
+            if (i < 0) beat = (time - beats[0]) / (beats[1] - beats[0]);
+            else if (i >= n - 1) beat = n - 1 + (time - beats[n - 1]) / (beats[n - 1] - beats[n - 2]);
+            else beat = i + (time - beats[i]) / (beats[i + 1] - beats[i]);
+            var beatIndex = (long)Math.Floor(beat);
+
+            long bar;
+            float barPhase;
+            var d = downbeats.BinarySearch((int)Math.Min(int.MaxValue, Math.Max(int.MinValue, beatIndex)));
+            var j = d >= 0 ? d : ~d - 1; // the bar that the beat's in
+            if (downbeats.Count == 0 || j < 0)
+            {
+                // (Before the first bar, the bars count back from it)
+                var first = downbeats.Count == 0 ? 0 : downbeats[0];
+                var bars = (beat - first) / beatsPerBar;
+                bar = (long)Math.Floor(bars);
+                barPhase = (float)(bars - bar);
+            }
+            else
+            {
+                var start = downbeats[j];
+                var length = j + 1 < downbeats.Count ? downbeats[j + 1] - start : beatsPerBar;
+                var into = (beat - start) / length;
+                if (into >= 1 && j + 1 >= downbeats.Count)
+                {
+                    // (After the last bar, more bars of the usual length)
+                    bar = j + (long)Math.Floor(into);
+                    barPhase = (float)(into - Math.Floor(into));
+                }
+                else
+                {
+                    bar = j;
+                    barPhase = (float)into;
+                }
+            }
+            return new Moment(time, beat, beatIndex, (float)(beat - beatIndex), bar, barPhase, beatsPerBar);
         }
 
         /// <summary>The section the song's in at <paramref name="time"/> (-1 before the first, or if it has none).</summary>

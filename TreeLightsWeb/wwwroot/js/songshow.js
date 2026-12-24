@@ -182,13 +182,38 @@
         return index < 0 ? null : s.sections[index];
     }
 
+    // Where a time is in a song's beat map (worked out from its audio), as on the server
+    function momentFromBeats(s, time) {
+        const b = s.beats, d = s.downbeats, n = b.length;
+        let lo = 0, hi = n - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (b[mid] <= time) lo = mid; else hi = mid - 1; }
+        const i = b[0] > time ? -1 : lo;
+        const beat = i < 0 ? (time - b[0]) / (b[1] - b[0])
+            : i >= n - 1 ? n - 1 + (time - b[n - 1]) / (b[n - 1] - b[n - 2])
+            : i + (time - b[i]) / (b[i + 1] - b[i]);
+        const beatIndex = Math.floor(beat);
+        let j = -1;
+        for (let k = 0; k < d.length && d[k] <= beatIndex; k++) j = k;
+        let bar, barStart;
+        if (j < 0) {
+            const first = d.length ? d[0] : 0;
+            bar = Math.floor((beat - first) / s.beatsPerBar);
+            barStart = first + bar * s.beatsPerBar;
+        } else {
+            bar = j;
+            barStart = d[j];
+        }
+        return { beat, beatIndex, beatPhase: beat - beatIndex, bar, beatInBar: beatIndex - barStart };
+    }
+
     function moment(s, time) {
         const section = sectionAt(s, time);
+        if (!(section && section.bpm) && s.beats && s.beats.length >= 2) return momentFromBeats(s, time);
         const [first, bpm] = section && section.bpm ? [section.start, section.bpm] : [s.firstBeat, s.bpm];
         const beat = (time - first) * bpm / 60;
         const beatIndex = Math.floor(beat);
         const bar = Math.floor(beat / s.beatsPerBar);
-        return { beat, beatIndex, beatPhase: beat - beatIndex, bar };
+        return { beat, beatIndex, beatPhase: beat - beatIndex, bar, beatInBar: ((beatIndex % s.beatsPerBar) + s.beatsPerBar) % s.beatsPerBar };
     }
 
     function lookAt(s, time) {
@@ -222,7 +247,7 @@
             light.style.backgroundColor = colours[m.beatIndex % colours.length];
             light.style.opacity = (0.25 + 0.75 * Math.exp(-m.beatPhase * 4)).toFixed(2);
             $('barCount').textContent = m.bar + 1;
-            $('beatCount').textContent = (m.beatIndex % s.beatsPerBar + s.beatsPerBar) % s.beatsPerBar + 1;
+            $('beatCount').textContent = m.beatInBar + 1;
         }
         $('lookName').textContent = lookLabel(lookAt(s, time));
         const section = sectionAt(s, time);
@@ -317,6 +342,9 @@
         if (!fit || !fit.bpm) return;
         editing.bpm = Math.round(fit.bpm * 100) / 100;
         editing.firstBeat = Math.round(Math.max(0, fit.start) * 100) / 100;
+        // (A steady beat from tapping replaces a beat map from the song's audio)
+        editing.beats = [];
+        editing.downbeats = [];
         editing.tuned = true;
         drawTuner();
         save('Beat saved.');
@@ -327,6 +355,9 @@
     function drawTuner() {
         const s = editing;
         $('bpm').value = s.bpm;
+        $('beatMapNote').textContent = s.beats && s.beats.length
+            ? `This song's beat comes from its audio (${s.beats.length} beats in ${s.downbeats.length} bars, following any speeding up or slowing down), so the speed and first beat below aren't used. Tapping along replaces it with a steady beat.`
+            : '';
         $('firstBeat').value = s.firstBeat;
         $('beatsPerBar').value = s.beatsPerBar;
         $('barsPerLook').value = s.barsPerLook;
@@ -541,6 +572,7 @@
         editing.firstBeat = move(editing.firstBeat);
         editing.sections.forEach(section => { if (section.start > 0) section.start = move(section.start); });
         editing.moments.forEach(m => { m.time = move(m.time); });
+        if (editing.beats) editing.beats = editing.beats.map(t => Math.round((t + by) * 1000) / 1000);
         drawTuner();
         $('saveStatus').textContent = 'Moved: press Save to keep it.';
     }));
@@ -566,7 +598,10 @@
         let time = videoTime();
         // Snap to the nearest bar (once the beat's going)
         const barLength = editing.beatsPerBar * 60 / editing.bpm;
-        if (time > editing.firstBeat) {
+        if (editing.beats && editing.beats.length && editing.downbeats.length) {
+            const bars = editing.downbeats.map(d => editing.beats[d]);
+            time = bars.reduce((best, t) => Math.abs(t - time) < Math.abs(best - time) ? t : best, bars[0]);
+        } else if (time > editing.firstBeat) {
             time = editing.firstBeat + Math.round((time - editing.firstBeat) / barLength) * barLength;
         }
         editing.sections.push({ start: Math.round(time * 100) / 100, look: lookAt(editing, time + 0.01) === 'Glow' ? 'Pulse' : AUTO });

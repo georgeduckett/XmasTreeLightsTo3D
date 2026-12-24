@@ -24,6 +24,46 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             _logger = logger;
             _path = Path.Combine(environment.WebRootPath, "Config", "Songs.json");
             _saved = Load();
+            _builtIn = LoadBuiltIn(Path.Combine(environment.ContentRootPath, "SongData"));
+        }
+
+        private readonly List<Song> _builtIn;
+
+        /// <summary>
+        /// The songs that come with the app, with their beats, sections and moments from SongData/(id).json (worked out
+        /// from each song's audio: see tools/SongAnalysis).
+        /// </summary>
+        private List<Song> LoadBuiltIn(string folder)
+        {
+            var songs = BuiltInSongs();
+            foreach (var song in songs)
+            {
+                song.BuiltIn = true;
+                var file = Path.Combine(folder, song.Id + ".json");
+                if (!File.Exists(file)) continue;
+                try
+                {
+                    var data = JsonSerializer.Deserialize<SongData>(File.ReadAllText(file), JsonOptions)!;
+                    song.Beats = data.Beats;
+                    song.Downbeats = data.Downbeats;
+                    if (song.Sections.Count == 0) song.Sections = data.Sections;
+                    if (song.Moments.Count == 0) song.Moments = data.Moments;
+                    song.Tuned = song.Beats.Count > 0;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Couldn't read {File}, so {Song} has no beat map.", file, song.Title);
+                }
+            }
+            return songs;
+        }
+
+        private sealed class SongData
+        {
+            public List<double> Beats { get; set; } = [];
+            public List<int> Downbeats { get; set; } = [];
+            public List<SongSection> Sections { get; set; } = [];
+            public List<SongMoment> Moments { get; set; } = [];
         }
 
         /// <summary>Goes up each time a song is changed (so the light show knows to look again).</summary>
@@ -44,7 +84,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             {
                 lock (_lock)
                 {
-                    var songs = BuiltInSongs().Select(b => Copy(WithBuiltIn(_saved.Songs.FirstOrDefault(s => s.Id == b.Id) ?? b, true))).ToList();
+                    var songs = _builtIn.Select(b => Copy(WithBuiltIn(_saved.Songs.FirstOrDefault(s => s.Id == b.Id) ?? b, true))).ToList();
                     songs.AddRange(_saved.Songs.Where(s => !songs.Any(b => b.Id == s.Id)).Select(s => Copy(WithBuiltIn(s, false))));
                     return songs;
                 }
@@ -65,6 +105,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             saving.BeatsPerBar = Math.Clamp(saving.BeatsPerBar, 2, 12);
             saving.BarsPerLook = Math.Clamp(saving.BarsPerLook, 1, 64);
             saving.FirstBeat = Math.Max(0, saving.FirstBeat);
+            // A beat map has to have its beats in order (and its bars among them), or it's dropped for the steady beat
+            var beatsInOrder = saving.Beats.Count <= 10000 && saving.Beats.Zip(saving.Beats.Skip(1)).All(p => p.Second > p.First);
+            if (!beatsInOrder || saving.Beats.Count < 8)
+            {
+                saving.Beats = [];
+                saving.Downbeats = [];
+            }
+            saving.Downbeats = saving.Downbeats.Where(d => d >= 0 && d < saving.Beats.Count).Distinct().Order().ToList();
             saving.Colours = saving.Colours.Where(c => Effects.PaletteSampler.TryParseHex(c, out _)).Take(12).ToList();
             if (saving.Colours.Count == 0) saving.Colours = ["#FF2030", "#FFC020", "#20C040", "#2060FF"];
             saving.Looks = saving.Looks.Where(SongLooks.IsLook).ToList();
@@ -83,7 +131,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
                                           .OrderBy(m => m.Time).ToList();
             lock (_lock)
             {
-                var builtIn = BuiltInSongs().FirstOrDefault(b => b.Id == saving.Id);
+                var builtIn = _builtIn.FirstOrDefault(b => b.Id == saving.Id);
                 if (builtIn == null && (saving.Id.Length == 0 || !_saved.Songs.Any(s => s.Id == saving.Id)))
                 {
                     saving.Id = UniqueId(saving.Title);
@@ -156,7 +204,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             var stem = Regex.Replace(title.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
             if (stem.Length == 0) stem = "song";
             var id = stem;
-            for (var n = 2; BuiltInSongs().Any(s => s.Id == id) || _saved.Songs.Any(s => s.Id == id); n++) id = $"{stem}-{n}";
+            for (var n = 2; _builtIn.Any(s => s.Id == id) || _saved.Songs.Any(s => s.Id == id); n++) id = $"{stem}-{n}";
             return id;
         }
 
