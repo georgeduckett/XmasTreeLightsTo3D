@@ -36,7 +36,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(ScrollingText), "Scrolling Text", "A message scrolling across the front of the tree.", WordsGroup),
             new(nameof(Pictures), "Pictures", "A star, a heart, a snowflake and a present on the front, then any of your own.", WordsGroup),
             new(nameof(MusicReactive), "Music", "Lights that move to music played or heard on the music page.", MusicGroup, "Music"),
-            new(nameof(Six), "Six", "A light show timed to the video on its page.", MusicGroup, "Six"),
+            new(nameof(SongShow), "Song Light Show", "Pick a song (Six, The Greatest Show, Mamma Mia...) and the lights play along to its video in time with the beat.", MusicGroup, "SongShow"),
             new(nameof(TiltPlane), "Tilt Plane", "Two colours split by a plane that matches your phone's tilt.", PhoneGroup, "TiltPlane"),
             new(nameof(Lightsaber), "Lightsaber", "Wave your phone like a lightsaber to slice a glowing cut through the tree.", PhoneGroup, "Lightsaber"),
             new(nameof(SprayPaint), "Spray Paint", "Point your phone like a spray can to paint the tree; twist it to change colour, shake to wipe.", PhoneGroup, "SprayPaint"),
@@ -63,6 +63,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         {
             // Particle Fireworks replaced the classic Fireworks, and took its name
             ["ParticleFireworks"] = nameof(Fireworks),
+            // Six grew into the Song Light Show, with Six as one of its songs
+            ["Six"] = nameof(SongShow),
         };
 
         public static AnimationInfo? FindAnimation(string? name)
@@ -73,13 +75,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
 
         /// <summary>Every animation whose speed can be set on the Configuration page, in the home page's order.</summary>
         public static IReadOnlyList<AnimationInfo> SpeedAnimations { get; } =
-            Catalogue.Where(a => a.Name != nameof(Showcase) && a.Name != nameof(Six)).ToList();
+            Catalogue.Where(a => a.Name != nameof(Showcase) && a.Name != nameof(SongShow)).ToList();
 
         /// <summary>The animation to show on the tree from the Configuration page (including Music, in its idle state).</summary>
         public Func<WledTreeClient, CancellationToken, ValueTask>? AnimationForPreview(string name) =>
             FindAnimation(name)?.Name switch
             {
-                nameof(Showcase) or nameof(Six) => null,
+                nameof(Showcase) => null,
+                nameof(SongShow) => SongShow,
                 nameof(MusicReactive) => MusicReactive,
                 nameof(TiltPlane) => TiltPlane,
                 nameof(Lightsaber) => Lightsaber,
@@ -139,7 +142,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             {
                 nameof(SweepPlanes) => [Rgb.White],
                 nameof(Binary) => [Rgb.White, new Rgb(1, 0, 0)],
-                nameof(Six) => [new Rgb(1, 0, 0), new Rgb(0, 1, 0), new Rgb(0, 0, 1)],
+                nameof(SongShow) => [new Rgb(1, 0.69f, 0), new Rgb(0.06f, 0.82f, 0.25f), new Rgb(0.91f, 0.91f, 1), new Rgb(1, 0.06f, 0.06f), new Rgb(1, 0.25f, 0.69f), new Rgb(0.09f, 0.28f, 1)],
                 nameof(SprayPaint) => Enumerable.Range(0, Lights).Select(i => Rgb.FromHsv(i / (float)Lights, 1, 1)).ToList(),
                 nameof(Pictures) => [new Rgb(1, 0.82f, 0.2f), new Rgb(0.9f, 0.15f, 0.2f), new Rgb(0.65f, 0.85f, 1), new Rgb(0.2f, 0.7f, 0.3f)],
                 _ => ColourSchemes.FirstOrDefault(s => s.Name == name) is { } scheme ? SchemeColours(scheme, palette) : [],

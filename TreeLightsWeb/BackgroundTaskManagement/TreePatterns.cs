@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Microsoft.AspNetCore.SignalR;
 using TreeLightsWeb.BackgroundTaskManagement.Effects;
+using TreeLightsWeb.BackgroundTaskManagement.Songs;
 using TreeLightsWeb.Settings;
 using WLEDInterface;
 
@@ -21,11 +22,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private readonly IWebHostEnvironment _environment;
         private readonly NowPlaying _nowPlaying;
         private readonly ShowcaseControl _showcaseControl;
+        private readonly SongLibrary _songs;
+        private readonly SongClock _songClock;
         private readonly Dictionary<int, RGBValue> _previewChanges = [];
         private long _lastPreview = long.MinValue / 2;
 
         public TreePatterns(IHubContext<TreeHub> contextHub, MusicLevels musicLevels, PhoneMotion phoneMotion, TreeSettingsService settings,
-                            IWebHostEnvironment environment, NowPlaying nowPlaying, ShowcaseControl showcaseControl)
+                            IWebHostEnvironment environment, NowPlaying nowPlaying, ShowcaseControl showcaseControl,
+                            SongLibrary songs, SongClock songClock)
         {
             _contextHub = contextHub;
             _musicLevels = musicLevels;
@@ -34,6 +38,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             _environment = environment;
             _nowPlaying = nowPlaying;
             _showcaseControl = showcaseControl;
+            _songs = songs;
+            _songClock = songClock;
         }
         private async Task DelayNoException(int delay, CancellationToken ct)
         {

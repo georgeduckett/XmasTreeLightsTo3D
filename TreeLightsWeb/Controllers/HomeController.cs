@@ -160,10 +160,15 @@ namespace TreeLightsWeb.Controllers
             return RedirectToAction("Index");
         }
 
-        public IActionResult Six()
+        /// <summary>The Song Light Show page: pick a song and its video plays, with the lights playing along in time.</summary>
+        public IActionResult SongShow(string? song)
         {
-            return PartialView();
+            ViewData["Song"] = song;
+            return View();
         }
+
+        /// <summary>What the Song Light Show's page was before it had more songs than Six.</summary>
+        public IActionResult Six() => RedirectToAction(nameof(SongShow), new { song = "six" });
 		public IActionResult Tree()
 		{
 			return PartialView();
@@ -203,11 +208,13 @@ namespace TreeLightsWeb.Controllers
             return RedirectToAction("Index");
         }
         public Task<IActionResult> Contagion() => PlayAndReturn(nameof(Contagion));
+        /// <summary>Starts the Song Light Show (as the page does when its video starts), if it isn't already playing.</summary>
         public async Task<IActionResult> StartSyncMusic(string id)
         {
-            if(id == "Six")
+            if (_nowPlaying.State.Name != nameof(SongShow))
             {
-                await _nowPlaying.Play(nameof(Six), "Six", _treePatterns.Six);
+                var animation = TreePatterns.FindAnimation(nameof(SongShow))!;
+                await _nowPlaying.Play(animation.Name, animation.Label, _treePatterns.SongShow);
             }
             return StatusCode(StatusCodes.Status200OK);
         }

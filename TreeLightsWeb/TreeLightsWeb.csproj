@@ -25,8 +25,12 @@
   <ItemGroup>
     <Content Remove="wwwroot\Config\coordinates.csv" />
     <Content Remove="wwwroot\js\coordinatecorrection.js" />
-    <Content Remove="wwwroot\js\six.js" />
     <Content Remove="wwwroot\js\tree.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Song Light Show's beat maps and choreography for the songs that come with the app -->
+    <Content Update="SongData\**\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

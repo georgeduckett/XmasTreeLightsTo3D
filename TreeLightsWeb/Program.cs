@@ -1,4 +1,5 @@
 using TreeLightsWeb.BackgroundTaskManagement;
+using TreeLightsWeb.BackgroundTaskManagement.Songs;
 using TreeLightsWeb.ImageCapture;
 using TreeLightsWeb.Settings;
 using WLEDClientWebHosting;
@@ -25,6 +26,8 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton(treeClient);
 builder.Services.AddSingleton<IWledClientTaskManager<WledTreeClient>, WledClientTaskManager<WledTreeClient>>();
 builder.Services.AddTransient<TreePatterns>();
+builder.Services.AddSingleton<SongLibrary>(); // The Song Light Show's songs (with changes made on its page)
+builder.Services.AddSingleton<SongClock>(); // Where the Song Light Show page's video is
 builder.Services.AddSingleton<MusicLevels>(); // What the music page hears, for the music-reactive animation
 builder.Services.AddSingleton<PhoneMotion>(); // What a phone's accelerometer reports, for phone-controlled animations
 builder.Services.AddSingleton<TreeSettingsService>(); // The Configuration page's settings (orientation, palettes, showcase)
