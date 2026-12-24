@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Dynamic;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Numerics;
 using System.Text;
@@ -171,6 +172,9 @@ namespace WLEDInterface
             _colourSetObject.seg.id = 0;
         }
 
+        /// <summary>How many LEDs to animate when we can't connect to WLED to find out how many it has.</summary>
+        protected virtual int OfflineLedCount => 695;
+
         public virtual async Task LoadStateAsync()
         {
             try
@@ -182,7 +186,8 @@ namespace WLEDInterface
             {
                 lastException = ex;
                 IsConnected = false;
-                _savedState = @"{""seg"":[{""start"":0,""stop"":695,""len"":695}]}";
+                // Without a tree, animations still run (and show on the Tree page) on as many LEDs as we'd expect it to have
+                _savedState = $@"{{""seg"":[{{""start"":0,""stop"":{OfflineLedCount},""len"":{OfflineLedCount}}}]}}";
             }
             var wledStatusJson = JsonNode.Parse(_savedState)!;
 
@@ -576,8 +581,27 @@ namespace WLEDInterface
                         await DelayNoException((int)(nextFrame - now), ct);
                         now = NowMS();
                     }
-                    // Send every LED, not just the changes: it's only a couple of packets
-                    await SendFrameAsync(newFrame: true);
+                    if (!IsConnected)
+                    {
+                        // There's no tree to send it to, but the animation carries on (so the Tree page still shows it)
+                        _treeState.Update();
+                        Interlocked.Exchange(ref _lastFrameSent, now);
+                    }
+                    else
+                    {
+                        try
+                        {
+                            // Send every LED, not just the changes: it's only a couple of packets
+                            await SendFrameAsync(newFrame: true);
+                        }
+                        catch (SocketException ex)
+                        {
+                            // The tree's stopped answering (e.g. it's been unplugged): carry on with the animation regardless
+                            lastException = ex;
+                            _treeState.Update();
+                            Interlocked.Exchange(ref _lastFrameSent, now);
+                        }
+                    }
                 }
                 else
                 {

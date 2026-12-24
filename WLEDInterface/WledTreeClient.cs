@@ -51,6 +51,8 @@ namespace WLEDInterface
                          .ToArray().AsReadOnly();
         }
 
+        protected override int OfflineLedCount => _ledCoordinates is { Count: > 0 } coordinates ? coordinates.Count : base.OfflineLedCount;
+
         public override async Task LoadStateAsync()
         {
             await base.LoadStateAsync();
