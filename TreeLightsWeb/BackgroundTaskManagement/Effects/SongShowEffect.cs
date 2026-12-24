@@ -320,6 +320,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             if (m.Heard)
             {
                 accent = m.Sound.Hit > 0.3f && m.Sound.Hit > _lastHit + 0.04f && t - _lastAccent > 0.2f;
+                // (Where the notes run together with none standing out, it falls back on the beat)
+                accent |= newBeat && m.Sound.Volume > 0.35f && t - _lastAccent > 0.8f;
                 if (accent) _lastAccent = t;
             }
             _lastHit = m.Sound.Hit;
@@ -340,7 +342,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             if (sparkly && m.Heard)
             {
                 // Twinkles between the notes too, as the cymbals and strings shimmer
-                var chance = dt * 0.35f * m.Sound.Bright;
+                var chance = dt * 0.7f * m.Sound.Bright;
                 for (var i = 0; i < tree.Count; i++)
                 {
                     if (_sparkle[i] > 0.3f || _random.NextSingle() >= chance) continue;
@@ -499,7 +501,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private void Sparkle(Moment m, ColourBuffer frame)
         {
-            var glow = Colour(m.Bar) * (0.1f + 0.06f * m.Hit);
+            var glow = Colour(m.Bar) * ((m.Heard ? 0.1f + 0.14f * m.Sound.Volume : 0.1f) + 0.06f * m.Hit);
             for (var i = 0; i < tree.Count; i++)
             {
                 frame.Set(i, glow);
@@ -524,7 +526,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private void Fireworks(Moment m, float t, ColourBuffer frame)
         {
-            var glow = Colour(m.Bar) * 0.04f;
+            var glow = Colour(m.Bar) * (m.Heard ? 0.05f + 0.13f * m.Sound.Volume + 0.08f * m.Sound.Hit : 0.04f);
             for (var i = 0; i < tree.Count; i++) frame.Set(i, glow);
             foreach (var burst in _bursts)
             {

@@ -53,48 +53,81 @@ class Song:
         print(f"{self.id}: {len(self.sections)} sections, {len(self.moments)} moments")
 
 
-# ---- Six: Ex-Wives (the studio cast recording). The six queens' colours, and their solos in turn near the end ----
+# ---- Six: Ex-Wives (the studio cast recording). Each fate in the rhyme is in its queen's colour, all six share the
+# choruses, and near the end each queen has the tree to herself: her voice lights it, in her colour, with something of her
+# story. Line times are the recording's timed lyrics ----
 ARAGON, BOLEYN, SEYMOUR, CLEVES, HOWARD, PARR = '#FFB000', '#10D040', '#E8E8FF', '#FF1010', '#FF40B0', '#1848FF'
 QUEENS = [ARAGON, BOLEYN, SEYMOUR, CLEVES, HOWARD, PARR]
 
 
 def ex_wives():
     s = Song('six')
-    s.section(0, 'Glow')
-    s.section(6.5, 'TakeTurns', 'Divorced, beheaded, died...', QUEENS)
-    s.section(29.7, 'Fill')
-    s.section(36.4, 'Spin', 'Divorced, beheaded, survived!')
-    s.moment(s.bar(36.4), 'Burst')
-    s.section(43.4, 'Pulse', 'Welcome to the show')
+    x = dict(exact=True)
+    s.section(0, 'Glow', None, QUEENS)
+    # "Divorced, beheaded, died...": a queen a word, swelling with each chant; the two beheaded ones fall
+    for t, name, colour in [(6.5, 'Divorced', ARAGON), (10.34, 'Beheaded', BOLEYN), (13.79, 'Died', SEYMOUR),
+                            (18.91, 'Divorced', CLEVES), (22.45, 'Beheaded', HOWARD), (25.82, 'Survived', PARR)]:
+        s.section(t, 'Swell', name, [colour, colour], **x)
+        if name == 'Beheaded': s.moment(t + 0.9, 'Drop', [colour])
+    s.section(29.7, 'Aurora', 'Tonight...', QUEENS)
+    s.section(36.4, 'Spin', 'Live!', QUEENS)
+    s.moment(s.bar(36.4), 'Burst', [ARAGON])
+    # The story so far, told to the audience
+    s.section(40.3, 'Voice', 'Listen up', [ARAGON, HOWARD], **x)
+    s.section(54.1, 'Voice', 'Tired of being a rhyme', [CLEVES, HOWARD], **x)
+    s.section(60.8, 'Swell', 'Picking up the pen', [HOWARD, PARR], **x)
     s.section(67.7, 'TakeTurns', 'Divorced, beheaded, died...', QUEENS)
     s.moment(s.bar(68.8), 'Burst')
-    s.section(81.9, 'Rise')
-    s.section(88.9, 'Spin', 'Ex-wives!')
-    s.moment(s.bar(88.9), 'Sparkles')
-    s.section(101.2, 'Bounce')
-    s.section(111.7, 'Rise')
+    s.section(74.7, 'Duet', 'Tonight, just for you', [ARAGON, HOWARD], **x)
+    s.section(81.9, 'Soar', 'Welcome to the show', QUEENS)
+    s.section(88.9, 'Spin', 'Six wives!', QUEENS)
+    s.moment(s.bar(88.9), 'Sparkles', QUEENS)
+    s.section(95.9, 'Soar', 'Getting the party going', QUEENS, **x)
+    s.section(103.0, 'Spin', 'Six wives!', QUEENS)
+    s.section(111.7, 'Finale', 'Ex-wives!', QUEENS)
     s.moment(s.bar(113.5), 'Burst')
-    s.section(124.4, 'Spiral', 'Verse')
-    s.section(146.3, 'Fill')
+    # What the history books say; then the thorns
+    s.section(120.9, 'Voice', 'What you think you know', [PARR, SEYMOUR], **x)
+    s.section(134.8, 'Voice', 'Setting it straight', [CLEVES, ARAGON], **x)
+    s.section(141.35, 'Spiral', 'Roses with thorns', ['#FF1010', '#10A030'], **x)
+    s.section(146.3, 'Swell', 'Ready?', [CLEVES, ARAGON])
     s.section(148.1, 'TakeTurns', 'Divorced, beheaded, died...', QUEENS)
     s.moment(s.bar(148.1), 'Burst')
-    s.section(162.5, 'Rise')
-    s.section(169.5, 'Spin', 'Ex-wives!')
-    s.moment(s.bar(169.5), 'Sparkles')
-    s.section(183.5, 'Spiral')
-    # Each queen sings in turn (8 bars each), in her own colour
-    for t, look, name, colour in [(193.85, 'Pulse', 'Catherine of Aragon', ARAGON), (208.23, 'Bounce', 'Anne Boleyn', BOLEYN),
-                                  (222.48, 'Sparkle', 'Jane Seymour', SEYMOUR), (236.64, 'Spin', 'Anna of Cleves', CLEVES),
-                                  (250.89, 'Bounce', 'Katherine Howard', HOWARD), (265.10, 'Rise', 'Catherine Parr', PARR)]:
-        s.section(t, look, name, [colour, colour])
-        s.moment(s.bar(t), 'Shine', [colour])
-    s.section(278.5, 'Spin', 'All six', QUEENS)
-    s.moment(s.bar(278.5), 'LiftOff', QUEENS)
-    s.section(296.1, 'Rise', None, QUEENS)
-    s.section(311.0, 'TakeTurns', None, QUEENS)
-    s.section(321.5, 'Finale', None, QUEENS)
-    s.moment(339.06, 'Shine', QUEENS)
-    s.moment(341.91, 'Sparkles', QUEENS)
+    s.section(155.2, 'Duet', 'Tonight, just for you', [ARAGON, HOWARD], **x)
+    s.section(162.5, 'Soar', 'Welcome to the show', QUEENS)
+    s.section(169.5, 'Spin', 'Six wives!', QUEENS)
+    s.moment(s.bar(169.5), 'Sparkles', QUEENS)
+    s.section(176.5, 'Fireworks', 'Dancing until dawn', QUEENS, **x)
+    s.section(183.5, 'Spin', 'Six wives!', QUEENS)
+    s.section(191.6, 'Aurora', 'Ex-wives', QUEENS, **x)
+    # Each queen in turn, alone in her own colour
+    s.section(193.85, 'Voice', 'Catherine of Aragon', [ARAGON, '#FFE080'], **x)       # regal gold
+    s.moment(193.85, 'Shine', [ARAGON])
+    s.section(208.23, 'Voice', 'Anne Boleyn', [BOLEYN, '#80FF60'], **x)
+    s.moment(208.3, 'SweepRight', [BOLEYN])
+    s.moment(217.4, 'Drop', [BOLEYN])                                                 # about losing her head
+    s.moment(220.3, 'Sparkles', ['#FF1020'])                                          # red lipstick
+    s.section(222.48, 'Aurora', 'Jane Seymour', [SEYMOUR, '#A0B0FF'], **x)            # the gentle one
+    s.section(227.47, 'Voice', 'Jane Seymour', [SEYMOUR, '#A0B0FF'], **x)
+    s.section(236.64, 'Bounce', 'Anna of Cleves', [CLEVES, '#FF5010'], **x)
+    s.section(243.5, 'Voice', 'Anna of Cleves', [CLEVES, '#FF5010'], **x)
+    s.section(250.89, 'Voice', 'Katherine Howard', [HOWARD, '#FFA0E0'], **x)
+    s.moment(255.3, 'Drop', [HOWARD])                                                 # beheaded too
+    s.section(261.13, 'Bounce', 'Katherine Howard', [HOWARD, '#FFA0E0'], **x)
+    s.section(265.10, 'Voice', 'Catherine Parr', [PARR, '#40B0FF'], **x)
+    s.moment(272.23, 'LiftOff', [PARR, '#40B0FF'])                                    # the survivor
+    # All six
+    s.section(278.5, 'Swell', 'All six', QUEENS)
+    s.moment(s.bar(278.5), 'Burst', QUEENS)
+    s.section(286.5, 'Soar', 'Welcome to the show', QUEENS, **x)
+    s.section(293.3, 'Spin', 'Six wives!', QUEENS, **x)
+    s.section(300.5, 'Fireworks', 'Party time', QUEENS, **x)
+    s.section(307.5, 'Spin', 'Six wives!', QUEENS, **x)
+    s.section(317.1, 'Soar', 'Holding the note', QUEENS, **x)
+    s.section(321.5, 'Finale', 'Ex-wives!', QUEENS)
+    s.moment(s.bar(321.5), 'LiftOff', QUEENS)
+    s.section(339.06, 'TakeTurns', 'Counting to six', QUEENS, **x)
+    s.moment(341.91, 'Burst', QUEENS)
     s.section(343.4, 'Glow', exact=True)
     s.save()
 
@@ -191,34 +224,50 @@ def time_warp():
         for line, kind in enumerate(['SweepLeft', 'SweepRight', 'Sides', 'Squeeze', 'Burst', 'Sparkles']):
             s.moment(s.beats[first + 4 * line + 2], kind)
 
-    s.section(0, 'Glow', None, RIFFRAFF)
-    s.section(5.2, 'Sparkle', "Riff Raff: It's astounding", RIFFRAFF, exact=True)
-    s.section(22.7, 'Fill', 'Riff Raff', RIFFRAFF)
-    s.section(28.0, 'Pulse', 'Riff Raff', RIFFRAFF)
+    # Riff Raff, with Magenta cutting in; their voices light the tree. Then the darkness closes in on them
+    s.section(0, 'Aurora', None, RIFFRAFF)
+    s.section(5.2, 'Voice', "Riff Raff: madness", RIFFRAFF, exact=True)
+    s.section(19.3, 'Voice', 'Magenta: not for long', MAGENTA, exact=True)
+    s.section(22.7, 'Swell', 'Riff Raff: keeping control', RIFFRAFF)
+    s.section(28.0, 'Voice', 'Riff Raff: remembering the dance', RIFFRAFF)
     s.moment(s.bar(28.0), 'Burst', RIFFRAFF)
-    s.section(38.16, 'Pulse', 'Magenta', MAGENTA, exact=True)
+    s.section(38.16, 'Duet', 'Both: into the void', [RIFFRAFF[0], MAGENTA[0]], exact=True)
+    s.moment(38.4, 'CloseEyes')
     s.section(44.5, 'Spiral', "Let's do the Time Warp again!")
     s.moment(s.bar(44.5), 'Sparkles')
     dance(55.15)
     s.section(71.3, 'Spiral', "Let's do the Time Warp again!")
     s.moment(s.bar(71.3), 'Sparkles')
-    s.section(82.1, 'Glow', "Magenta: It's so dreamy", MAGENTA)
-    s.section(109.1, 'Sparkle', 'Riff Raff', RIFFRAFF)
-    s.section(114.5, 'Pulse', 'Magenta', MAGENTA)
+    # Magenta's dreamy verse, then she and Riff Raff trade lines
+    s.section(82.1, 'Aurora', "Magenta: dreamy", MAGENTA)
+    s.section(92.7, 'Voice', 'Magenta: another dimension', MAGENTA, exact=True)
+    s.section(103.5, 'Voice', 'Riff Raff: a mind flip', RIFFRAFF, exact=True)
+    s.section(106.4, 'Voice', 'Magenta: a time slip', MAGENTA, exact=True)
+    s.section(109.4, 'Voice', 'Riff Raff: never the same', RIFFRAFF, exact=True)
+    s.section(114.4, 'Voice', 'Magenta: spaced out', MAGENTA, exact=True)
+    s.section(117.1, 'Voice', 'Riff Raff: sedated', RIFFRAFF, exact=True)
     s.section(120.9, 'Spiral', "Let's do the Time Warp again!")
     s.moment(s.bar(120.9), 'Sparkles')
-    s.section(132.0, 'Bounce', 'Columbia: Walking down the street', COLUMBIA)
+    # Columbia's story
+    s.section(132.0, 'Voice', 'Columbia: walking down the street', COLUMBIA)
+    s.moment(135.0, 'Sparkles', ['#10E030'])                 # the evil wink
+    s.section(137.7, 'Bounce', 'Columbia: shaken up', COLUMBIA)
+    s.section(143.1, 'Aurora', 'Columbia: a change', COLUMBIA + RIFFRAFF[:1], exact=True)
     s.section(147.2, 'Spin', "Let's do the Time Warp again!")
     s.moment(s.bar(147.2), 'Sparkles')
     dance(157.9)
     s.section(173.9, 'Spiral', "Let's do the Time Warp again!")
     s.moment(174.45, 'Burst')  # the band's big hit into the chorus
-    s.section(184.6, 'Glow', None, RIFFRAFF)
-    s.section(193.3, 'Fill', 'Building up')
+    # Columbia's tap dance: her gold twinkles on each tap
+    s.section(184.6, 'Sparkle', 'Columbia: tap dance', COLUMBIA)
+    s.section(193.3, 'Swell', 'Building up', DANCE)
     s.section(201.4, 'Spin', "Let's do the Time Warp again!")
     s.moment(s.bar(201.4), 'Burst')
     dance(212.2)
     s.section(228.2, 'Finale', "Let's do the Time Warp again!")
+    s.moment(s.bar(228.2), 'LiftOff', DANCE)
+    # Everyone falls to the floor
+    s.moment(243.6, 'Drop', DANCE)
     s.section(244.0, 'Glow', exact=True)
     s.save()
 

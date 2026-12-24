@@ -12,10 +12,12 @@ def choreograph(Song):
     s = Song('this-is-me')
     x = dict(exact=True)
     s.section(0, 'Glow', None, DARK)
-    s.section(11.06, 'Glow', 'In the dark', DARK, **x)              # quiet piano, first verse
-    s.section(32.6, 'Pulse', 'We are glorious', RISING)             # pre-chorus
-    s.section(44.94, 'Rise', 'Sharp words, a flood', RISING)         # chorus, first half, swelling
-    s.section(57.42, 'Fill', 'This is me', DEFIANT)
+    s.section(11.06, 'Voice', 'In the dark', DARK, **x)              # quiet piano, first verse
+    s.section(26.7, 'Voice', 'Told to hide away', DARK, **x)
+    s.section(32.6, 'Voice', 'We are glorious', RISING)             # pre-chorus
+    s.section(44.94, 'Voice', 'Sharp words', RISING)
+    s.section(50.3, 'Swell', 'Sending a flood', DEFIANT, **x)       # rising as she drowns them out
+    s.section(55.0, 'Voice', 'Brave and bruised: this is me', DEFIANT, **x)
     s.moment(61.55, 'Burst', GOLD)                                   # the drums kick in: "look out, here I come"
     s.section(61.57, 'Bounce', 'Marching to my drum', DEFIANT, **x)
     # Each "this is me" at a chorus's end (lyric cue): a soft Shine that starts with the line and peaks (1.25 s in) on the
@@ -26,13 +28,15 @@ def choreograph(Song):
     title(74.05)
     s.section(76.56, 'TakeTurns', 'Oh-oh-oh!', CROWD)
     s.moment(76.56, 'Sparkles', CROWD)
-    s.section(89.05, 'Fill', 'Building up', RISING)
+    s.section(89.05, 'Swell', 'Building up', RISING)
     s.moment(91.4, 'LiftOff', DEFIANT)                               # the full band's big hit
-    s.section(91.4, 'Spin', 'Fire away', DEFIANT, **x)
+    s.section(91.4, 'Voice', 'Fire away', DEFIANT, **x)
     s.moment(101.07, 'Burst', GOLD)                                  # bursting through the barricades (drum hit)
-    s.section(103.9, 'Rise', 'Reaching for the sun', GOLD)
-    s.section(111.5, 'Pulse', 'We are glorious', RISING)
-    s.section(121.5, 'Spiral', 'Sharp words, a flood', DEFIANT)
+    s.section(101.07, 'Soar', 'Reaching for the sun', GOLD, **x)
+    s.section(111.5, 'Voice', 'We are glorious', DEFIANT)
+    s.section(121.5, 'Voice', 'Sharp words', RISING)
+    s.section(125.5, 'Swell', 'Sending a flood', DEFIANT, **x)
+    s.section(129.8, 'Voice', 'Brave and bruised: this is me', DEFIANT, **x)
     s.section(136.28, 'Bounce', 'Marching to my drum', DEFIANT, **x)
     s.moment(136.28, 'Burst', GOLD)
     title(149.0)
@@ -41,12 +45,13 @@ def choreograph(Song):
     s.section(166.5, 'Pulse', 'Drums', CROWD)                        # the drum break
     s.moment(173.43, 'Burst', CROWD)
     s.moment(180.93, 'Drop', DEFIANT)                                # last drum hit, down to just voices
-    s.section(181.53, 'Glow', 'Just voices and stomps', DARK, **x)
+    s.section(181.53, 'Voice', 'Just voices and stomps', DARK, **x)
     for t in (182.76, 184.99, 187.50, 190.02, 192.48, 194.78):      # a stomp on every bar's third beat
         s.moment(t, 'Sides', RISING)
-    s.section(193.6, 'Fill', 'Building up', RISING)
+    s.section(192.5, 'Voice', 'This is me', GOLD, **x)
     s.moment(197.75, 'LiftOff', GOLD)                                # the band crashes back in
-    s.section(197.75, 'Spin', 'Here I come!', DEFIANT, **x)
+    s.section(197.75, 'Soar', 'Here I come!', DEFIANT, **x)
+    s.section(207.6, 'Voice', 'This is me', DEFIANT, **x)
     title(210.3)
     s.section(212.81, 'Finale', 'Oh-oh-oh!', CROWD, **x)
     s.moment(212.81, 'Sparkles', CROWD)
