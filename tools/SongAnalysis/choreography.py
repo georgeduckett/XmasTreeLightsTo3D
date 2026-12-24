@@ -36,9 +36,9 @@ class Song:
         i = self.beats.index(self.bar(t)) + after
         return self.beats[min(i, len(self.beats) - 1)]
 
-    def section(self, t, look, label=None, colours=None, exact=False):
+    def section(self, t, look, label=None, colours=None, exact=False, cues=None):
         start = 0 if t == 0 else round(t if exact else self.bar(t), 2)
-        self.sections.append(dict(start=start, look=look, label=label, colours=colours))
+        self.sections.append(dict(start=start, look=look, label=label, colours=colours, cues=cues))
 
     def moment(self, t, kind, colours=None):
         self.moments.append(dict(time=round(t, 2), kind=kind, colours=colours))
@@ -64,69 +64,74 @@ def ex_wives():
     s = Song('six')
     x = dict(exact=True)
     s.section(0, 'Glow', None, QUEENS)
-    # "Divorced, beheaded, died...": a queen a word, swelling with each chant; the two beheaded ones fall
+    # "Divorced, beheaded, died...": a queen a word, swelling with each chant; the two beheaded ones have the
+    # top of the tree cut off, as it is whenever someone loses her head
     for t, name, colour in [(6.5, 'Divorced', ARAGON), (10.34, 'Beheaded', BOLEYN), (13.79, 'Died', SEYMOUR),
                             (18.91, 'Divorced', CLEVES), (22.45, 'Beheaded', HOWARD), (25.82, 'Survived', PARR)]:
         s.section(t, 'Swell', name, [colour, colour], **x)
-        if name == 'Beheaded': s.moment(t + 0.9, 'Drop', [colour])
-    s.section(29.7, 'Aurora', 'Tonight...', QUEENS)
-    s.section(36.4, 'Spin', 'Live!', QUEENS)
+    s.moment(11.2, 'Behead')
+    s.moment(23.6, 'Behead')
+    s.section(29.7, 'Aurora', 'Tonight...', [HOWARD, PARR])
+    s.section(36.4, 'TakeTurns', 'Live!', QUEENS)
     s.moment(s.bar(36.4), 'Burst', [ARAGON])
     # The story so far, told to the audience
     s.section(40.3, 'Voice', 'Listen up', [ARAGON, HOWARD], **x)
     s.section(54.1, 'Voice', 'Tired of being a rhyme', [CLEVES, HOWARD], **x)
     s.section(60.8, 'Swell', 'Picking up the pen', [HOWARD, PARR], **x)
-    s.section(67.7, 'TakeTurns', 'Divorced, beheaded, died...', QUEENS)
-    s.moment(s.bar(68.8), 'Burst')
+    s.section(67.6, 'LineUp', 'Divorced, beheaded, died...', QUEENS, cues=[67.75, 68.6, 69.6, 71.35, 72.15, 73.4], **x)
+    s.moment(68.8, 'Behead')
+    s.moment(72.4, 'Behead')
     s.section(74.7, 'Duet', 'Tonight, just for you', [ARAGON, HOWARD], **x)
-    s.section(81.9, 'Soar', 'Welcome to the show', QUEENS)
-    s.section(88.9, 'Spin', 'Six wives!', QUEENS)
+    s.section(81.9, 'Aurora', 'Welcome to the show', [HOWARD, PARR])
+    s.section(88.9, 'TakeTurns', 'Six wives!', QUEENS)
     s.moment(s.bar(88.9), 'Sparkles', QUEENS)
-    s.section(95.9, 'Soar', 'Getting the party going', QUEENS, **x)
-    s.section(103.0, 'Spin', 'Six wives!', QUEENS)
-    s.section(111.7, 'Finale', 'Ex-wives!', QUEENS)
+    s.section(95.9, 'Swell', 'Getting the party going', [HOWARD, ARAGON], **x)
+    s.section(103.0, 'TakeTurns', 'Six wives!', QUEENS)
+    s.section(113.4, 'Duet', 'Ex-wives!', [HOWARD, ARAGON])
     s.moment(s.bar(113.5), 'Burst')
     # What the history books say; then the thorns
     s.section(120.9, 'Voice', 'What you think you know', [PARR, SEYMOUR], **x)
     s.section(134.8, 'Voice', 'Setting it straight', [CLEVES, ARAGON], **x)
     s.section(141.35, 'Spiral', 'Roses with thorns', ['#FF1010', '#10A030'], **x)
     s.section(146.3, 'Swell', 'Ready?', [CLEVES, ARAGON])
-    s.section(148.1, 'TakeTurns', 'Divorced, beheaded, died...', QUEENS)
-    s.moment(s.bar(148.1), 'Burst')
+    s.section(148.1, 'LineUp', 'Divorced, beheaded, died...', QUEENS, cues=[148.3, 149.0, 150.2, 151.9, 152.6, 153.8], **x)
+    s.moment(149.2, 'Behead')
+    s.moment(152.85, 'Behead')
     s.section(155.2, 'Duet', 'Tonight, just for you', [ARAGON, HOWARD], **x)
-    s.section(162.5, 'Soar', 'Welcome to the show', QUEENS)
-    s.section(169.5, 'Spin', 'Six wives!', QUEENS)
+    s.section(162.5, 'Aurora', 'Welcome to the show', [HOWARD, PARR])
+    s.section(169.5, 'TakeTurns', 'Six wives!', QUEENS)
     s.moment(s.bar(169.5), 'Sparkles', QUEENS)
-    s.section(176.5, 'Fireworks', 'Dancing until dawn', QUEENS, **x)
-    s.section(183.5, 'Spin', 'Six wives!', QUEENS)
-    s.section(191.6, 'Aurora', 'Ex-wives', QUEENS, **x)
+    s.section(176.5, 'Fireworks', 'Dancing until dawn', [ARAGON, HOWARD], **x)
+    s.section(183.5, 'TakeTurns', 'Six wives!', QUEENS)
+    s.section(191.6, 'Aurora', 'Ex-wives', [HOWARD, ARAGON], **x)
     # Each queen in turn, alone in her own colour
     s.section(193.85, 'Voice', 'Catherine of Aragon', [ARAGON, '#FFE080'], **x)       # regal gold
     s.moment(193.85, 'Shine', [ARAGON])
     s.section(208.23, 'Voice', 'Anne Boleyn', [BOLEYN, '#80FF60'], **x)
     s.moment(208.3, 'SweepRight', [BOLEYN])
-    s.moment(217.4, 'Drop', [BOLEYN])                                                 # about losing her head
+    s.moment(217.5, 'Behead')                                                         # why she lost her head
     s.moment(220.3, 'Sparkles', ['#FF1020'])                                          # red lipstick
     s.section(222.48, 'Aurora', 'Jane Seymour', [SEYMOUR, '#A0B0FF'], **x)            # the gentle one
     s.section(227.47, 'Voice', 'Jane Seymour', [SEYMOUR, '#A0B0FF'], **x)
-    s.section(236.64, 'Bounce', 'Anna of Cleves', [CLEVES, '#FF5010'], **x)
+    s.section(236.64, 'Swell', 'Anna of Cleves', [CLEVES, '#FF5010'], **x)
     s.section(243.5, 'Voice', 'Anna of Cleves', [CLEVES, '#FF5010'], **x)
     s.section(250.89, 'Voice', 'Katherine Howard', [HOWARD, '#FFA0E0'], **x)
-    s.moment(255.3, 'Drop', [HOWARD])                                                 # beheaded too
-    s.section(261.13, 'Bounce', 'Katherine Howard', [HOWARD, '#FFA0E0'], **x)
+    s.moment(253.7, 'Behead')                                                         # she lost hers too
+    s.moment(261.13, 'Sparkles', [HOWARD, '#FFA0E0'])
     s.section(265.10, 'Voice', 'Catherine Parr', [PARR, '#40B0FF'], **x)
     s.moment(272.23, 'LiftOff', [PARR, '#40B0FF'])                                    # the survivor
     # All six
-    s.section(278.5, 'Swell', 'All six', QUEENS)
+    s.section(278.5, 'Swell', 'All six', [PARR, HOWARD])
     s.moment(s.bar(278.5), 'Burst', QUEENS)
-    s.section(286.5, 'Soar', 'Welcome to the show', QUEENS, **x)
-    s.section(293.3, 'Spin', 'Six wives!', QUEENS, **x)
-    s.section(300.5, 'Fireworks', 'Party time', QUEENS, **x)
-    s.section(307.5, 'Spin', 'Six wives!', QUEENS, **x)
-    s.section(317.1, 'Soar', 'Holding the note', QUEENS, **x)
-    s.section(321.5, 'Finale', 'Ex-wives!', QUEENS)
+    s.section(286.5, 'Aurora', 'Welcome to the show', [HOWARD, PARR], **x)
+    s.section(293.3, 'TakeTurns', 'Six wives!', QUEENS, **x)
+    s.section(300.5, 'Fireworks', 'Party time', [ARAGON, HOWARD], **x)
+    s.section(307.5, 'TakeTurns', 'Six wives!', QUEENS, **x)
+    s.section(317.1, 'Swell', 'Holding the note', [HOWARD, ARAGON], **x)
+    s.section(321.5, 'TakeTurns', 'Ex-wives!', QUEENS)
     s.moment(s.bar(321.5), 'LiftOff', QUEENS)
-    s.section(339.06, 'TakeTurns', 'Counting to six', QUEENS, **x)
+    s.moment(332.0, 'Sparkles', QUEENS)
+    s.section(338.1, 'LineUp', 'Counting to six', QUEENS, **x)
     s.moment(341.91, 'Burst', QUEENS)
     s.section(343.4, 'Glow', exact=True)
     s.save()

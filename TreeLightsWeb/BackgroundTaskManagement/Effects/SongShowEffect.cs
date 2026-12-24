@@ -38,6 +38,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private Rgb[] _songColours = WaitingColours;
         // The colours being drawn with (the section's, or the song's), as the looks use them
         private Rgb[] _colours = WaitingColours;
+        // How many of its colours have joined in the Line Up being drawn (and how far the latest is in)
+        private float _joined;
         private double _time;
         private bool _timeSet;
         private float _level;
@@ -50,7 +52,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private readonly record struct Burst(float U, float Z, float Start, int Colour, float Size);
 
-        private sealed record Showing(string Look, int Section, Rgb[] Colours);
+        private sealed record Showing(string Look, int Section, Rgb[] Colours, double Start = 0, double End = 1, List<double>? Cues = null);
 
         /// <summary>Where the song is, as the looks see it.</summary>
         private readonly record struct Moment(double Time, double Beat, long BeatIndex, float BeatPhase, long Bar, float BarPhase, int BeatsPerBar, float BeatsPerSecond)
@@ -140,7 +142,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             if (look != _showing.Look || sectionIndex != _showing.Section)
             {
                 _previous = _showing;
-                _showing = new Showing(look, sectionIndex, colours);
+                // (A song's last section has no end: a few bars will do)
+                var (start, end) = (0.0, 1.0);
+                if (song != null && sectionIndex >= 0)
+                {
+                    start = song.Sections[sectionIndex].Start;
+                    end = sectionIndex + 1 < song.Sections.Count ? song.Sections[sectionIndex + 1].Start : start + 8;
+                }
+                _showing = new Showing(look, sectionIndex, colours, start, end, song != null && sectionIndex >= 0 ? song.Sections[sectionIndex].Cues : null);
                 _lookChanged = t;
             }
 
@@ -154,10 +163,12 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             // (The looks that follow the voice melt into each other; the rest change with a snap)
             var fade = Clamp01((t - _lookChanged) / (IsFlowing(_showing.Look) ? SlowCrossFadeSeconds : CrossFadeSeconds));
+            _joined = Joined(_showing, moment.Time);
             Draw(_showing.Look, moment, t, _to);
             if (fade < 1 && _previous != null)
             {
                 _colours = _previous.Colours;
+                _joined = Joined(_previous, moment.Time);
                 Draw(_previous.Look, moment, t, _from);
                 _colours = _showing.Colours;
                 var k = SmoothStep(0, 1, fade);
@@ -176,6 +187,17 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 DrawMoments(song, _time, frame);
             }
             for (var i = 0; i < tree.Count; i++) frame.Set(i, frame[i] * _level);
+        }
+
+        private static float Joined(Showing showing, double time)
+        {
+            var n = showing.Colours.Length;
+            if (showing.Cues is not { } cues) return n * Clamp01((float)((time - showing.Start) / Math.Max(0.1, showing.End - showing.Start)));
+            var i = cues.FindLastIndex(c => c <= time);
+            if (i < 0) return 0;
+            // (The last has a second to come in)
+            var next = i + 1 < cues.Count ? cues[i + 1] : cues[i] + 1;
+            return i + Clamp01((float)((time - cues[i]) / Math.Max(0.05, next - cues[i]))) + Math.Max(0, (float)(time - next));
         }
 
         private static Rgb[] ToRgb(IEnumerable<string> colours)
@@ -287,7 +309,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         }
 
         private static bool IsFlowing(string look) =>
-            look is SongLooks.Voice or SongLooks.Duet or SongLooks.Aurora or SongLooks.Swell or SongLooks.Soar or SongLooks.Torches or SongLooks.Glow;
+            look is SongLooks.Voice or SongLooks.Duet or SongLooks.Aurora or SongLooks.Swell or SongLooks.Soar or SongLooks.Torches or SongLooks.LineUp or SongLooks.Glow;
 
         /// <summary>Moves on what follows the sound: the flow, the swell of the music, and the voice's light and its trail.</summary>
         private void Listen(Moment m, float dt)
@@ -384,6 +406,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 case SongLooks.Aurora: Aurora(m, frame); break;
                 case SongLooks.Swell: Swell(m, frame); break;
                 case SongLooks.Soar: Soar(m, frame); break;
+                case SongLooks.LineUp: LineUp(m, frame); break;
                 case SongLooks.Torches: Torches(m, t, frame); break;
                 case SongLooks.Pulse: Pulse(m, frame); break;
                 case SongLooks.Rise: Rise(m, frame, 1); break;
@@ -486,12 +509,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         {
             // Stripes twisting round the tree; they change direction every bar, or flow with the music
             var direction = m.Heard || (m.Bar & 1) == 0 ? 1 : -1;
-            var twist = m.Heard ? _flow * 0.35f * speed : (float)(m.Beat * 0.25 * speed);
+            var twist = m.Heard ? 0 : (float)(m.Beat * 0.25 * speed);
             var brightness = 0.5f + 0.25f * m.Hit;
             var stripes = Math.Max(2, _colours.Length);
+            // (Flowing, the stripes pass at the same gentle speed however many colours there are)
+            var passed = m.Heard ? _flow * 0.6f * speed : twist * stripes;
             for (var i = 0; i < tree.Count; i++)
             {
-                var along = tree.Theta[i] / Tau * stripes + direction * (tree.Height[i] * 3 - twist * stripes);
+                var along = tree.Theta[i] / Tau * stripes + direction * (tree.Height[i] * 3 - passed);
                 var stripe = MathF.Floor(along);
                 var edge = along - stripe;
                 var colour = Colour((long)stripe) * SmoothStep(0, 0.12f, edge) * (1 - SmoothStep(0.88f, 1, edge));
@@ -551,15 +576,41 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private void TakeTurns(Moment m, ColourBuffer frame)
         {
-            // A tier of the tree for each colour (so it reads from any side), lighting up in turn from the bottom, a tier a beat
+            // A tier of the tree for each colour (so it reads from any side): they all glow, and a swell of light passes
+            // gently from each to the next, a tier a beat (or every other beat, if they're quick)
             var tiers = _colours.Length;
-            var lit = (int)(((m.BeatIndex % tiers) + tiers) % tiers);
+            var beat = m.Beat / (m.BeatsPerSecond > 1.9f ? 2 : 1);
+            var at = (float)(beat - tiers * Math.Floor(beat / tiers));
+            Tiers(frame, place =>
+            {
+                var d = at - place - 0.5f;
+                d -= tiers * MathF.Round(d / tiers);
+                return 0.42f + 0.32f * MathF.Exp(-d * d / 0.5f);
+            });
+        }
+
+        private void LineUp(Moment m, ColourBuffer frame)
+        {
+            // Each colour joins in turn, over a dim glow of those to come, brightest as it arrives, and stays
+            var tiers = _colours.Length;
+            Tiers(frame, place =>
+            {
+                var since = _joined - place;
+                return 0.18f + SmoothStep(0, 0.45f, since) * (0.15f + 0.25f * m.Sound.Volume + 0.3f * MathF.Exp(-MathF.Max(0, since - 0.45f) * 1.6f));
+            });
+        }
+
+        /// <summary>The tree in tiers, one for each colour from the bottom, as bright as given, melting into each other.</summary>
+        private void Tiers(ColourBuffer frame, Func<int, float> brightness)
+        {
+            var tiers = _colours.Length;
+            Span<Rgb> lit = stackalloc Rgb[tiers];
+            for (var k = 0; k < tiers; k++) lit[k] = Colour(k) * brightness(k);
             for (var i = 0; i < tree.Count; i++)
             {
-                var place = Math.Min(tiers - 1, (int)(tree.Height[i] * tiers));
-                var colour = Colour(place);
-                var brightness = place == lit ? 0.45f + 0.5f * m.Hit : 0.08f;
-                frame.Set(i, colour * brightness);
+                var along = Math.Clamp(tree.Height[i] * tiers - 0.5f, 0, tiers - 1);
+                var place = Math.Min(tiers - 1, (int)along);
+                frame.Set(i, Rgb.Lerp(lit[place], lit[Math.Min(tiers - 1, place + 1)], SmoothStep(0.35f, 0.65f, along - place)));
             }
         }
 
@@ -608,19 +659,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private void Duet(Moment m, ColourBuffer frame)
         {
-            // Two ribbons twining up the tree on opposite sides, wider and brighter as the voices swell
+            // Ribbons twining up the tree, evenly round it (one for each colour), wider and brighter as the voices swell
             var sound = m.Sound;
-            var width = 0.075f + 0.1f * sound.Volume;
+            var ribbons = Math.Max(2, _colours.Length);
+            var width = (0.075f + 0.1f * sound.Volume) * 2 / ribbons;
+            // (Many ribbons turn slower, so as many pass by)
+            var turned = _flow * 0.16f * MathF.Sqrt(2f / ribbons);
             var brightness = 0.25f + 0.35f * sound.Volume + 0.4f * sound.Voice + 0.15f * sound.Hit;
             for (var i = 0; i < tree.Count; i++)
             {
-                var along = tree.Theta[i] / Tau - tree.Height[i] * 1.1f + _flow * 0.16f;
+                var along = tree.Theta[i] / Tau - tree.Height[i] * 1.1f + turned;
                 var near = tree.Height[i] - _note;
                 var lit = brightness * (0.75f + 0.5f * MathF.Exp(-near * near / 0.03f));
                 var colour = Rgb.Lerp(Colour(0), Colour(1), 0.5f) * (0.03f + 0.06f * sound.Volume);
-                for (var k = 0; k < 2; k++)
+                for (var k = 0; k < ribbons; k++)
                 {
-                    var d = along + k * 0.5f;
+                    var d = along + (float)k / ribbons;
                     d -= MathF.Round(d);
                     colour += Colour(k) * (lit * MathF.Exp(-d * d / (width * width)));
                 }
@@ -712,7 +766,33 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 if (moment.Colours is { Count: > 0 } own) colours = ToRgb(own);
                 else if (SectionAt(song, moment.Time) is var s and >= 0 && song.Sections[s].Colours is { Count: > 0 } sectionColours) colours = ToRgb(sectionColours);
                 else colours = _songColours;
-                DrawMoment(moment.Kind, age / seconds, moment.Time, colours, frame);
+                if (moment.Kind != SongMoments.Behead) DrawMoment(moment.Kind, age / seconds, moment.Time, colours, frame);
+            }
+            // (Last, so nothing else lights what's been cut off)
+            foreach (var moment in song.Moments)
+            {
+                var age = (float)(time - moment.Time);
+                if (moment.Kind == SongMoments.Behead && age >= 0 && age <= SongMoments.SecondsFor(moment.Kind)) Behead(age, frame);
+            }
+        }
+
+        private void Behead(float age, ColourBuffer frame)
+        {
+            // A blade of white light swipes across the front, slightly downwards, and the top goes black behind it. It stays
+            // off for a couple of seconds, then glows back
+            const float SwipeSeconds = 0.35f;
+            var blade = -1.3f + 2.6f * Clamp01(age / SwipeSeconds);
+            var back = SmoothStep(2.2f, 3, age);
+            for (var i = 0; i < tree.Count; i++)
+            {
+                var x = _front.U[i] / tree.ConeRadius(tree.Z[i]);
+                var above = tree.Height[i] - (0.66f - 0.03f * x);
+                if (above > 0 && x < blade) frame.Set(i, frame[i] * back);
+                var behind = blade - x;
+                if (behind < 0 || age > SwipeSeconds + 0.25f) continue;
+                // (The cut edge gleams for a moment after the blade's passed)
+                var gleam = MathF.Exp(-above * above / 0.0006f) * MathF.Exp(-behind * 1.2f) * (1 - SmoothStep(SwipeSeconds, SwipeSeconds + 0.25f, age));
+                if (gleam > 0.01f) frame.Add(i, Rgb.White, gleam);
             }
         }
 

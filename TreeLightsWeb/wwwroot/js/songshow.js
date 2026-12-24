@@ -570,7 +570,10 @@
         const by = Number(button.dataset.shift);
         const move = t => Math.max(0, Math.round((t + by) * 100) / 100);
         editing.firstBeat = move(editing.firstBeat);
-        editing.sections.forEach(section => { if (section.start > 0) section.start = move(section.start); });
+        editing.sections.forEach(section => {
+            if (section.start > 0) section.start = move(section.start);
+            if (section.cues) section.cues = section.cues.map(move);
+        });
         editing.moments.forEach(m => { m.time = move(m.time); });
         if (editing.beats) editing.beats = editing.beats.map(t => Math.round((t + by) * 1000) / 1000);
         drawTuner();

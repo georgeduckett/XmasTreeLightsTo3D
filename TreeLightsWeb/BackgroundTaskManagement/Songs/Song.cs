@@ -61,6 +61,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         /// (so put the section's start on its first beat). Null to keep the song's beat.
         /// </summary>
         public double? Bpm { get; set; }
+        /// <summary>For Line Up: when each colour joins in (seconds into the video, e.g. on each word). Null for evenly.</summary>
+        public List<double>? Cues { get; set; }
     }
 
     /// <summary>
@@ -79,7 +81,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
     {
         public const string SweepLeft = "SweepLeft", SweepRight = "SweepRight", Sides = "Sides", Squeeze = "Squeeze", Burst = "Burst",
                             LiftOff = "LiftOff", Drop = "Drop", Shine = "Shine", Sparkles = "Sparkles",
-                            CloseEyes = "CloseEyes", Bubble = "Bubble";
+                            CloseEyes = "CloseEyes", Bubble = "Bubble", Behead = "Behead";
 
         public static IReadOnlyList<(string Name, string Label, string Description, float Seconds)> All { get; } =
         [
@@ -93,6 +95,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             (Shine, "Shine", "The whole tree swells softly brighter and fades: for a big held note.", 2.5f),
             (Sparkles, "Sparkle shower", "A shower of sparkles over the whole tree.", 2.2f),
             (CloseEyes, "Close eyes", "Darkness closes in from the top and bottom like eyelids, holds, then opens again.", 4f),
+            (Behead, "Off with its head", "A blade of light swipes across near the top of the tree and everything above it goes black for a moment.", 3f),
             (Bubble, "Bubble", "A bubble of light floats up the front of the tree and pops at the top (for Glinda).", 4.5f),
         ];
 
@@ -107,6 +110,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         public const string Glow = "Glow", Pulse = "Pulse", Rise = "Rise", Spin = "Spin", Bounce = "Bounce", Spiral = "Spiral",
                             Sparkle = "Sparkle", Fill = "Fill", Fireworks = "Fireworks", TakeTurns = "TakeTurns", Finale = "Finale",
                             Voice = "Voice", Duet = "Duet", Aurora = "Aurora", Swell = "Swell", Soar = "Soar", Torches = "Torches",
+                            LineUp = "LineUp",
                             Off = "Off";
 
         /// <summary>Every look, with what it's called on the page and what it does.</summary>
@@ -121,14 +125,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             (Sparkle, "Sparkle", "Twinkles that burst out on each beat over a dim glow."),
             (Fill, "Fill (build-up)", "The tree fills from the bottom over each bar in a new colour: for build-ups."),
             (Fireworks, "Fireworks", "A burst on the tree on each bar, with smaller pops on the off beats."),
-            (TakeTurns, "Take Turns", "The tree in tiers, one for each of the song's colours, lighting up in turn on the beat (six queens for Six)."),
+            (TakeTurns, "Take Turns", "The tree in glowing tiers, one for each of the song's colours, with a soft swell of light passing from each to the next (six queens for Six)."),
             (Finale, "Finale", "Everything at once: the colours spinning, rising rings and sparkles, for the big finish."),
             (Voice, "Voice", "A light that climbs and falls with the singer's notes and swells as they sing louder, leaving a trail. Doesn't follow the beat."),
-            (Duet, "Duet", "Two ribbons of light, a colour for each singer, twining round the tree and swelling with the music. Doesn't follow the beat."),
+            (Duet, "Duet", "Ribbons of light, a colour for each singer, twining round the tree and swelling with the music. Doesn't follow the beat."),
             (Aurora, "Aurora", "Slow curtains of colour drifting round the tree, as bright as the music's loud: for quiet or dreamy bits."),
             (Swell, "Swell", "The tree fills as the music gets louder and empties as it gets quieter: for build-ups."),
             (Soar, "Soar", "Streaks of light streaming up the tree, faster and brighter as the music grows: for flying."),
             (Torches, "Torches", "Flames flickering up from the bottom, with any third colour as a light above them: for an angry crowd."),
+            (LineUp, "Line Up", "The song's colours join in one at a time through the section, each lighting its tier of the tree and staying lit."),
             (Off, "Off", "Dark, for a pause or a dramatic silence."),
         ];
 

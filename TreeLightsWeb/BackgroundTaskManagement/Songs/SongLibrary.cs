@@ -152,6 +152,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
                                                 Label = string.IsNullOrWhiteSpace(s.Label) ? null : s.Label.Trim(),
                                                 Colours = TidyColours(s.Colours),
                                                 Bpm = s.Bpm is >= 30 and <= 300 ? s.Bpm : null,
+                                                Cues = s.Cues is { Count: > 0 and <= 12 } ? s.Cues.Order().ToList() : null,
                                             })
                                             .OrderBy(s => s.Start).ToList();
             saving.Moments = saving.Moments.Where(m => SongMoments.IsMoment(m.Kind))
