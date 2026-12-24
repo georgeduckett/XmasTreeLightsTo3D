@@ -1,6 +1,6 @@
 """
 The choreography for the songs that come with the Song Light Show: their sections (looks, colours, who's singing) and
-one-off moments, timed against each song's audio. It reads each song's beat map from TreeLightsWeb/SongData/(id).json
+one-off moments (the songs without a function here are in songs/), timed against each song's audio. It reads each song's beat map from TreeLightsWeb/SongData/(id).json
 (made by analyse_song.py from the audio, exactly as the YouTube video plays it) and writes the sections and moments
 back into it.
 
@@ -95,175 +95,6 @@ def ex_wives():
     s.moment(339.06, 'Shine', QUEENS)
     s.moment(341.91, 'Sparkles', QUEENS)
     s.section(343.4, 'Glow', exact=True)
-    s.save()
-
-
-def greatest_show():
-    s = Song('the-greatest-show')
-    s.section(0, 'Pulse', 'Woah')
-    s.section(15.7, 'Bounce', 'Ladies and gents')
-    s.moment(s.bar(15.7), 'Burst')
-    s.section(37.6, 'Rise')
-    s.section(53.1, 'Sparkle')
-    s.section(74.2, 'Fill', 'Building up')
-    s.section(102.86, 'Spin', 'The greatest show!', exact=True)
-    s.moment(102.86, 'LiftOff')  # the band crashes in (loudness doubles)
-    s.moment(s.bar(115.2), 'Sparkles')
-    s.section(131.9, 'Bounce')
-    s.section(153.2, 'Rise', 'The greatest show!')
-    s.moment(s.bar(153.2), 'Sparkles')
-    s.section(171.4, 'Fireworks')
-    s.section(183.5, 'Spin')
-    s.section(203.3, 'Glow', 'Quiet bit')
-    s.section(218.5, 'Fill', 'Building up')
-    s.section(235.2, 'Spin', 'The greatest show!')
-    s.moment(s.bar(235.2), 'LiftOff')
-    s.section(253.4, 'Fireworks')
-    s.section(274.7, 'Finale')
-    s.section(298.6, 'Glow')
-    s.save()
-
-
-def this_is_me():
-    s = Song('this-is-me')
-    s.section(0, 'Glow', "I'm not a stranger to the dark")
-    s.section(32.6, 'Sparkle')
-    s.section(61.6, 'Rise', 'I am brave, I am bruised')
-    s.moment(s.bar(61.6), 'Burst')
-    s.section(71.6, 'Pulse')
-    s.section(86.6, 'Fill', 'Building up')
-    s.section(91.4, 'Spin', 'This is me!')
-    s.moment(s.bar(91.4), 'LiftOff')
-    s.section(103.9, 'Fireworks')
-    s.section(119.0, 'Spiral')
-    s.section(151.5, 'Rise', 'This is me!')
-    s.moment(s.bar(151.5), 'Sparkles')
-    s.section(166.5, 'Spin')
-    s.section(181.5, 'Glow', 'Quiet bit')
-    s.section(196.0, 'Fill', 'Building up')
-    s.section(198.4, 'Spin', 'This is me!')
-    s.moment(s.bar(198.4), 'LiftOff')
-    s.section(215.3, 'Finale')
-    s.section(227.8, 'Glow')
-    s.save()
-
-
-def mamma_mia():
-    s = Song('mamma-mia')
-    s.section(0, 'Sparkle', 'Tick tock')
-    s.section(15.0, 'Bounce', "I've been cheated by you")
-    s.section(31.3, 'Fill', 'Building up')
-    s.section(42.7, 'Spin', 'Mamma mia!')
-    s.moment(s.bar(42.7), 'Sparkles')
-    s.section(51.4, 'Sparkle', 'Tick tock')
-    s.section(64.6, 'Pulse')
-    s.section(82.0, 'Sparkle')
-    s.section(88.2, 'Bounce')
-    s.section(109.1, 'Fill', 'Building up')
-    s.section(112.6, 'Spin', 'Mamma mia!')
-    s.moment(s.bar(112.6), 'Sparkles')
-    s.section(124.8, 'Sparkle', 'Tick tock')
-    s.section(137.0, 'Rise')
-    s.section(147.5, 'Spin', 'Mamma mia!')
-    s.moment(s.bar(147.5), 'Burst')
-    s.section(164.8, 'Fireworks')
-    s.section(181.2, 'Finale')
-    s.section(193.4, 'Sparkle', 'Tick tock')
-    s.section(207.0, 'Glow')
-    s.save()
-
-
-def grease():
-    s = Song('youre-the-one-that-i-want')
-    s.section(0, 'Bounce', 'I got chills')
-    s.section(14.0, 'Pulse')
-    s.section(28.3, 'Fill', 'Building up')
-    s.section(46.3, 'Spin', "You're the one that I want")
-    s.moment(s.bar(46.3), 'Burst')
-    s.section(60.9, 'TakeTurns', 'Ooh ooh ooh')
-    s.section(65.4, 'Bounce')
-    s.section(90.0, 'Fill', 'Building up')
-    s.section(99.0, 'Spin', "You're the one that I want")
-    s.moment(s.bar(99.0), 'Sparkles')
-    s.section(122.0, 'Rise')
-    s.moment(122.58, 'Burst')
-    s.section(140.0, 'Finale')
-    s.section(155.7, 'Glow')
-    s.save()
-
-
-def all_i_want():
-    s = Song('all-i-want-for-christmas')
-    # The opening's slow and free (no steady beat), so it glows; the beat kicks in at about 50 seconds
-    s.section(0, 'Glow', 'Slow opening', exact=True)
-    s.section(12.2, 'Sparkle', exact=True)
-    s.moment(34.7, 'Shine')
-    s.section(42.7, 'Glow', exact=True)
-    s.section(50.5, 'Bounce', "I don't want a lot for Christmas")
-    s.moment(s.bar(50.5), 'Burst')
-    s.section(63.2, 'Spin')
-    s.section(80.0, 'Pulse')
-    s.section(89.6, 'Rise')
-    s.section(99.2, 'Spin')
-    s.moment(s.bar(99.2), 'Sparkles')
-    s.section(112.0, 'Bounce')
-    s.section(121.6, 'Spin')
-    s.section(129.6, 'Spiral')
-    s.section(144.0, 'Fireworks')
-    s.moment(s.bar(144.0), 'Burst')
-    s.section(158.3, 'TakeTurns')
-    s.section(166.7, 'Rise')
-    s.moment(s.bar(166.7), 'Sparkles')
-    s.section(173.1, 'Pulse')
-    s.section(185.9, 'Spin')
-    s.section(201.5, 'Finale', 'All I want for Christmas is you, baby')
-    s.section(215.9, 'Sparkle')
-    s.section(225.5, 'Glow')
-    s.save()
-
-
-def rockin():
-    s = Song('rockin-around-the-christmas-tree')
-    s.section(0, 'Bounce', "Rockin' around the Christmas tree")
-    s.section(14.4, 'Spin')
-    s.section(28.0, 'Bounce')
-    s.section(41.6, 'Spiral', 'A sentimental feeling')
-    s.section(55.3, 'Bounce')
-    s.section(60.4, 'Fireworks', 'Saxophone solo')
-    s.moment(s.bar(60.4), 'Burst')
-    s.moment(72.08, 'Sparkles')
-    s.section(87.9, 'Bounce')
-    s.section(96.4, 'Spin')
-    s.section(101.6, 'TakeTurns')
-    s.section(115.3, 'Finale', 'Have a happy holiday')
-    s.moment(s.bar(116.9), 'Burst')
-    s.moment(s.bar(122.0), 'Shine')
-    s.section(123.6, 'Glow', exact=True)
-    s.save()
-
-
-def dont_stop_me_now():
-    s = Song('dont-stop-me-now')
-    # The piano opening is slow and free, so it glows; the band comes in at about 35 seconds
-    s.section(0, 'Glow', 'Tonight I\'m gonna have myself a real good time', exact=True)
-    s.section(15.8, 'Sparkle', exact=True)
-    s.section(28.1, 'Glow', "Don't stop me now", exact=True)
-    s.section(34.9, 'Rise', "I'm a shooting star")
-    s.moment(s.bar(34.9), 'LiftOff')
-    s.section(56.6, 'Spiral')
-    s.section(65.8, 'Spin', "Don't stop me now")
-    s.moment(s.bar(65.8), 'Sparkles')
-    s.section(88.6, 'Fireworks')
-    s.section(105.5, 'Bounce')
-    s.section(120.8, 'TakeTurns', "Don't stop me, don't stop me")
-    s.section(134.4, 'Fireworks', 'Guitar solo')
-    s.moment(s.bar(134.4), 'Burst')
-    s.section(151.2, 'Rise')
-    s.section(164.9, 'Spin', "Don't stop me now")
-    s.moment(s.bar(164.9), 'Sparkles')
-    s.section(184.6, 'Finale')
-    s.section(189.6, 'Sparkle', 'Da da da')
-    s.section(201.9, 'Glow')
     s.save()
 
 
@@ -377,7 +208,16 @@ def time_warp():
     s.save()
 
 
+# The other songs each have their own file in songs/ (so their colour names don't clash), with a choreograph(Song)
+SONG_MODULES = ['the_greatest_show', 'this_is_me', 'mamma_mia', 'youre_the_one_that_i_want', 'all_i_want_for_christmas',
+                'rockin_around_the_christmas_tree', 'dont_stop_me_now']
+
+
 if __name__ == '__main__':
-    for choreograph in (ex_wives, greatest_show, this_is_me, mamma_mia, grease, all_i_want, rockin, dont_stop_me_now,
-                        defying_gravity, time_warp):
-        choreograph()
+    import importlib, sys
+    sys.path.insert(0, HERE)
+    ex_wives()
+    for name in SONG_MODULES:
+        importlib.import_module('songs.' + name).choreograph(Song)
+    defying_gravity()
+    time_warp()
