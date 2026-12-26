@@ -8,7 +8,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// from <see cref="SongClock"/>; from that and the song's beat it works out the beat and bar, and the look to show (see
     /// <see cref="SongLooks"/>), and draws that in the song's colours. Looks cross-fade into each other.
     /// Where the song's audio has been analysed (see <see cref="SongSound"/>) the lights follow how it sounds more than its
-    /// beat: they're as bright as it's loud, flare on its notes wherever they fall, and flow faster as it grows; some looks
+    /// beat: they're as bright as it's loud, pulse when it suddenly gets louder, flare on its notes wherever they fall, and flow faster as it grows; some looks
     /// follow the singer's voice alone. Otherwise they move on the beat.
     /// When the video's paused the lights hold and dim; when it ends there's a finale; with no video playing it glows softly.
     /// </summary>
@@ -184,6 +184,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
             if (song != null && position.IsLive && !position.Ended)
             {
+                if (_sound is { } sound) Pulse(sound.Sound.PulseAt(_time - sound.Shift), frame);
                 DrawMoments(song, _time, frame);
             }
             for (var i = 0; i < tree.Count; i++) frame.Set(i, frame[i] * _level);
@@ -750,6 +751,23 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                     colour += Colour(2) * (SmoothStep(0.62f, 0.85f, h) * (0.25f + 0.75f * sound.Voice));
                 }
                 frame.Set(i, colour);
+            }
+        }
+
+        /// <summary>
+        /// Brightens whatever's showing, in its own colours, for a sudden loud bit (such as a drum hit). Bright lights go up
+        /// towards full and dim ones part of the way, so the picture's still there; lights that are off stay off.
+        /// </summary>
+        private void Pulse(float strength, ColourBuffer frame)
+        {
+            if (strength < 0.01f) return;
+            for (var i = 0; i < tree.Count; i++)
+            {
+                var colour = frame[i];
+                var brightest = MathF.Max(colour.R, MathF.Max(colour.G, colour.B));
+                if (brightest is < 0.004f or >= 1) continue;
+                var to = brightest + (1 - brightest) * strength * (0.4f + 0.5f * SmoothStep(0, 0.4f, brightest));
+                frame.Set(i, Rgb.Lerp(colour * (to / brightest), new Rgb(to, to, to), 0.18f * strength));
             }
         }
 

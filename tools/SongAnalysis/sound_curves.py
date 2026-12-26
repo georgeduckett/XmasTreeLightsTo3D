@@ -8,9 +8,14 @@ it to TreeLightsWeb/SongData/(id).audio.json. There are five curves, each a byte
   hits    the attack of each note, drum or chord, wherever it falls (on the beat or not)
   bright  how much of the sound is high up (cymbals, strings, bells)
 
+and "pulses": the times it suddenly gets louder than it's just been (a drum hit, a chord crashing in), and how strongly
+(0-1), for the lights to pulse on. Hits that are just like the ones around them count for less, so a steady drum beat
+doesn't pulse on every beat.
+
     pip install librosa soundfile onnxruntime
     pip install --no-deps basic-pitch        (Spotify's note finder: only its small model file is used)
     python sound_curves.py song.mp3 ../../TreeLightsWeb/SongData/my-song.audio.json
+    python sound_curves.py --pulses-only ...      (just works out the pulses again, in a file that's already there)
 """
 import argparse, base64, glob, importlib.util, json, os
 
@@ -19,6 +24,7 @@ import numpy as np
 import onnxruntime
 import soundfile
 from scipy.ndimage import median_filter, uniform_filter1d
+from scipy.signal import find_peaks
 
 RATE = 20
 SR, HOP = 22050, 256
@@ -79,6 +85,43 @@ def follow(x, attack, release):
     return out
 
 
+def pulses(path, most_a_minute=28, apart=0.45):
+    y, _ = librosa.load(path, sr=SR, mono=True)
+    hop = 220
+    power = np.abs(librosa.stft(y, n_fft=1024, hop_length=hop)) ** 2
+    f = librosa.fft_frequencies(sr=SR, n_fft=1024)
+
+    def db(p):
+        d = 10 * np.log10(np.maximum(p.sum(axis=0), 1e-10))
+        return np.maximum(d, np.percentile(d, 98) - 40)
+
+    def jump(d):
+        # How much louder than the 0.7 seconds before
+        n = int(0.7 * SR / hop)
+        return d - np.array([d[max(0, i - n - 3):max(1, i - 3)].mean() for i in range(len(d))])
+
+    full = db(power)
+    # (Drums and cymbals can jump out without the whole mix getting much louder)
+    drums = jump(db(power[f < 160]))
+    sudden = jump(full) + 0.25 * np.clip(drums, 0, 12) + 0.25 * np.clip(jump(db(power[f > 1500])), 0, 12)
+    at, _ = find_peaks(sudden, height=6, distance=int(0.3 * SR / hop), prominence=4)
+    loud = full[at] - np.percentile(full, 98)
+    # A drum in a quiet part only has to be loud for that part (but not a voice, or every line would pulse)
+    around = int(8 * SR / hop)
+    here = np.array([full[i] - np.percentile(full[max(0, i - around):i + around], 97) for i in at])
+    loud = np.where((drums[at] > 9) & (loud > -30), np.maximum(loud, here - 3), loud)
+    at, loud = at[loud > -18], loud[loud > -18]
+    times, sudden = at * hop / SR, sudden[at]
+    usual = np.array([np.median(sudden[abs(times - t) < 5]) for t in times])
+    strength = np.clip((sudden - 7 - 0.65 * np.maximum(usual - 7, 0)) / 8, 0, 1) * np.clip((loud + 18) / 11, 0, 1)
+    chosen = []
+    for i in np.argsort(-strength):
+        if strength[i] < 0.2 or len(chosen) >= most_a_minute * len(y) / SR / 60: break
+        if all(abs(times[i] - times[c]) >= apart for c in chosen): chosen.append(i)
+    # (The loudest point's a little after the start of the hit)
+    return [dict(time=round(max(0, float(times[i]) - 0.03), 2), strength=round(float(strength[i]), 2)) for i in sorted(chosen)]
+
+
 def curves(path):
     stereo, sr = soundfile.read(path, always_2d=True)
     if stereo.shape[1] == 1: stereo = np.repeat(stereo, 2, axis=1)
@@ -128,8 +171,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('audio')
     parser.add_argument('output')
+    parser.add_argument('--pulses-only', action='store_true')
     args = parser.parse_args()
+    if args.pulses_only:
+        with open(args.output) as file: data = json.load(file)
+        data['pulses'] = pulses(args.audio)
+        with open(args.output, 'w') as out: json.dump(data, out, separators=(',', ':'))
+        print(args.output, len(data['pulses']), 'pulses')
+        raise SystemExit
     found = curves(args.audio)
-    data = {'rate': RATE, **{k: base64.b64encode(np.round(v * 255).astype('u1').tobytes()).decode() for k, v in found.items()}}
+    data = {'rate': RATE, **{k: base64.b64encode(np.round(v * 255).astype('u1').tobytes()).decode() for k, v in found.items()},
+            'pulses': pulses(args.audio)}
     with open(args.output, 'w') as out: json.dump(data, out, separators=(',', ':'))
     print(args.output, {k: round(float(v.mean()), 2) for k, v in found.items()})

@@ -17,6 +17,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
         public byte[] Pitch { get; set; } = [];
         public byte[] Hits { get; set; } = [];
         public byte[] Bright { get; set; } = [];
+        /// <summary>Where the song suddenly gets louder (a drum hit, a chord crashing in), in order.</summary>
+        public List<SongPulse> Pulses { get; set; } = [];
+
+        /// <summary>How brightly the lights are pulsing at a time: up quickly on a sudden loud bit, then softly dying away.</summary>
+        public float PulseAt(double time)
+        {
+            const double RiseSeconds = 0.05, LongestSeconds = 1.5;
+            var pulse = 0f;
+            for (var i = Pulses.FindLastIndex(p => p.Time - RiseSeconds <= time); i >= 0 && time - Pulses[i].Time < LongestSeconds; i--)
+            {
+                var age = (float)(time - Pulses[i].Time);
+                var shape = age < 0 ? 1 + age / (float)RiseSeconds : MathF.Exp(-age / 0.28f);
+                pulse = MathF.Max(pulse, Pulses[i].Strength * shape);
+            }
+            return pulse;
+        }
 
         /// <summary>The song's sound at a time (seconds into the audio).</summary>
         public SoundLevels At(double time) =>
@@ -37,6 +53,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Songs
             return sound is { Rate: > 0, Volume.Length: > 0 } ? sound : null;
         }
     }
+
+    /// <summary>A sudden loud bit of a song: when (seconds into the audio), and how sudden and loud (0-1).</summary>
+    public readonly record struct SongPulse(double Time, float Strength);
 
     /// <summary>How a song sounds at one moment, each from 0 to 1.</summary>
     /// <param name="Volume">How loud it is, from the song's quietest to its loudest.</param>
