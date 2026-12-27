@@ -12,8 +12,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.21.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="OpenCvSharp4.Windows" Version="4.10.0.20241108" />
-    <PackageReference Include="OpenCvSharp4_.runtime.ubuntu.20.04-x64" Version="4.10.0.20240616" />
+    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107" />
+    <!-- Native OpenCV libraries. With no runtime identifier (e.g. F5 in Visual Studio) both are included;
+         a Linux publish (as in the Dockerfile) only takes the Linux one, and a Windows publish only the Windows one.
+         The Linux one is the slim build: it has every module the app uses and needs no extra system libraries. -->
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('win'))" />
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64.slim" Version="4.13.0.20261107" Condition="'$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('linux'))" />
   </ItemGroup>
 
   <ItemGroup>
