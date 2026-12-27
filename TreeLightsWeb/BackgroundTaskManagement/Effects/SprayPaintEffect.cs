@@ -4,11 +4,10 @@ using static TreeLightsWeb.BackgroundTaskManagement.Effects.EffectMaths;
 namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 {
     /// <summary>
-    /// Point the phone at the tree like a spray can and hold the on-screen button to spray paint onto the lights. Twisting
-    /// the phone (rolling it round the way it's pointing) turns the paint colour round the colour wheel, unless a colour has
-    /// been picked on the phone's screen. The paint stays
+    /// Point the phone at the tree like a spray can and hold the on-screen button to spray paint onto the lights. The paint
+    /// colour and the size of the spray (the brush) are picked on the phone's screen. The paint stays
     /// where it's sprayed, with a glossy wet sheen that dries off; a hard shake wipes the tree clean from the top down.
-    /// While not spraying, a small cursor in the paint colour shows where the can is pointing.
+    /// While not spraying, a cursor the size of the brush, in the paint colour, shows where the can is pointing.
     /// With no phone connected it paints rainbow scribbles by itself and wipes them every so often.
     /// Its colour: "Cursor" (blended with the paint colour to show where the can is aimed).
     /// </summary>
@@ -26,12 +25,15 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
         private readonly Rgb[] _paint = new Rgb[tree.Count];
         private readonly float[] _wet = new float[tree.Count];
-        private readonly float _sprayRadius = MathF.Max(0.1f, tree.BaseRadius * 0.3f);
+        private static readonly Rgb DefaultPaint = new(1, 0, 0);     // until the phone says which colour's picked (its first swatch)
+
+        private readonly float _baseSprayRadius = MathF.Max(0.1f, tree.BaseRadius * 0.3f);
         private readonly Random _random = new();
 
         private Vector3 _dir;
         private bool _hasDirection;
         private float _hue;
+        private float _brush = 1f;
         private float _wipeStart = float.NegativeInfinity;
         private float _lastShake = float.NegativeInfinity;
         private float _nextDemoWipe = DemoWipeEvery;
@@ -45,13 +47,14 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             bool spraying;
             Rgb? picked = null;
             float targetHue;
+            var targetBrush = 1f;
             if (snapshot.IsLive)
             {
                 targetDir = snapshot.PhoneTopDirection(orientation()) ?? -control.Towards;
                 spraying = snapshot.ButtonDown;
-                // Twisting the phone 120° either way goes once round the colour wheel
-                targetHue = snapshot.Gamma is float gamma && float.IsFinite(gamma) ? gamma / 120f : t * 0.05f;
-                picked = snapshot.ChosenColour;
+                targetHue = _hue;
+                picked = snapshot.ChosenColour ?? DefaultPaint;
+                targetBrush = snapshot.BrushSize ?? 1f;
 
                 if (snapshot.LinearAccelerationMagnitude() > ShakeToWipe && t - _lastShake > WipeSeconds + 0.4f)
                 {
@@ -64,6 +67,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 targetDir = control.DemoAim(t * 1.6f);
                 spraying = Fract(t / 3.1f) < 0.75f;
                 targetHue = t * 0.07f;
+                // Breathe the demo's brush size in and out a little
+                targetBrush = 0.8f + 0.5f * (0.5f + 0.5f * MathF.Sin(t * 0.37f));
                 if (t >= _nextDemoWipe)
                 {
                     _wipeStart = t;
@@ -75,6 +80,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             {
                 _dir = targetDir;
                 _hue = targetHue;
+                _brush = targetBrush;
                 _hasDirection = true;
             }
             else
@@ -85,7 +91,10 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 // Smooth the hue the short way round the wheel
                 var dh = Fract(targetHue - _hue + 0.5f) - 0.5f;
                 _hue += dh * (1f - MathF.Exp(-dt * 10f));
+                _brush += (targetBrush - _brush) * (1f - MathF.Exp(-dt * 8f));
             }
+
+            var sprayRadius = _baseSprayRadius * _brush;
 
             var paintColour = picked ?? Rgb.FromHsv(_hue, 1f, 1f);
             var cursorColour = Rgb.Lerp(colours["Cursor"], paintColour, 0.55f);
@@ -93,7 +102,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             var wetDecay = MathF.Exp(-dt / WetDrySeconds * 3f);
             var paintBlend = 1f - MathF.Exp(-dt * PaintRate);
             var pulse = 0.45f + 0.25f * MathF.Sin(t * 9f);
-            var outerRadius = _sprayRadius * 1.6f;
+            var outerRadius = sprayRadius * 1.6f;
 
             // A wipe clears the paint from the top down, with a bright line where it's wiping
             var wiping = t - _wipeStart < WipeSeconds;
@@ -116,7 +125,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
 
                 if (spraying && distance < outerRadius)
                 {
-                    var strength = 1f - SmoothStep(_sprayRadius * 0.35f, _sprayRadius, distance);
+                    var strength = 1f - SmoothStep(sprayRadius * 0.35f, sprayRadius, distance);
                     if (strength > 0f)
                     {
                         paint = Rgb.Lerp(paint, paintColour, paintBlend * strength);
@@ -142,9 +151,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 // Dry paint glows steadily, wet paint has a whiter sheen
                 var colour = paint * (0.8f + 0.2f * wet) + Rgb.Lerp(paint, Rgb.White, 0.5f) * (wet * 0.45f);
 
-                if (!spraying && distance < _sprayRadius)
+                if (!spraying && distance < sprayRadius)
                 {
-                    var onCursor = 1f - SmoothStep(_sprayRadius * 0.3f, _sprayRadius, distance);
+                    var onCursor = 1f - SmoothStep(sprayRadius * 0.3f, sprayRadius, distance);
                     colour = Rgb.Lerp(colour, cursorColour, onCursor * pulse + 0.25f * onCursor);
                 }
 

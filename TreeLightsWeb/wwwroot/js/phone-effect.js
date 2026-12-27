@@ -15,13 +15,18 @@
     const touchArea = document.getElementById('touchArea');
     const touchStatus = document.getElementById('touchStatus');
     const swatches = document.querySelectorAll('.paint-swatch');
+    const brushButtons = document.querySelectorAll('.brush-size');
     const readout = document.getElementById('readout');
 
     const baseLabel = actionLabel.textContent;
     let held = false;
     let heldSince = 0;
     let latest = null;
-    let pickedColour = '';
+    // Spray Paint's colour and brush size, as picked on the screen (starting with whichever's marked as picked)
+    let pickedColour = document.querySelector('.paint-swatch.selected')?.dataset.colour ?? '';
+    let brushSize = parseFloat(document.querySelector('.brush-size.selected')?.dataset.size ?? '1');
+    const brushName = () => document.querySelector('.brush-size.selected')?.title ?? '';
+    const showPaintOnBrushes = () => brushButtons.forEach(b => b.style.setProperty('--paint', pickedColour || '#FF0000'));
 
     const swingG = r => {
         const mag = Math.hypot(r.x, r.y, r.z);
@@ -30,16 +35,12 @@
 
     // What the big button shows for each animation
     const previews = {
-        // The paint colour, from how far the phone is twisted (the same as the tree works it out)
+        // The paint colour picked on the screen
         paint(r) {
-            if (r.gamma === null && !pickedColour) return;
-            const hue = (((r.gamma / 120) % 1) + 1) % 1 * 360;
-            const colour = pickedColour || `hsl(${hue.toFixed(0)}, 100%, 50%)`;
+            const colour = pickedColour || '#FF0000';
             actionBtn.style.background = `radial-gradient(circle at 35% 30%, #ffffff 0%, ${colour} 55%)`;
             actionBtn.style.setProperty('--glow', colour);
-            readout.textContent = pickedColour
-                ? `Shake: ${swingG(r).toFixed(1)} g`
-                : `Twist: ${(r.gamma ?? 0).toFixed(0)}°   Shake: ${swingG(r).toFixed(1)} g`;
+            readout.textContent = `${brushName()}   Shake: ${swingG(r).toFixed(1)} g`;
         },
         // How charged the spell is
         wand: r => showCharge(r, '185, 140, 255', 1400),
@@ -145,19 +146,32 @@
         if (!down && latest) previews[preview]?.(latest);
     }, '.no-press');
 
-    // Picking a paint colour on the screen (or going back to choosing it by twisting the phone)
+    const restingReading = { x: 0, y: 9.81, z: 0, alpha: null, beta: null, gamma: null };
+
+    // Picking a paint colour on the screen
     swatches.forEach(swatch => swatch.addEventListener('click', () => {
         pickedColour = swatch.dataset.colour;
         swatches.forEach(s => s.classList.toggle('selected', s === swatch));
+        showPaintOnBrushes();
         sensor.setColour(pickedColour);
-        previews[preview]?.(latest ?? { x: 0, y: 9.81, z: 0, alpha: null, beta: null, gamma: null });
+        previews[preview]?.(latest ?? restingReading);
     }));
+
+    // Picking a brush size on the screen
+    brushButtons.forEach(button => button.addEventListener('click', () => {
+        brushSize = parseFloat(button.dataset.size);
+        brushButtons.forEach(b => b.classList.toggle('selected', b === button));
+        sensor.setBrushSize(brushSize);
+        previews[preview]?.(latest ?? restingReading);
+    }));
+    showPaintOnBrushes();
 
     const setRunning = running => {
         startBtn.disabled = running;
         touchArea.hidden = !running;
         watchGame(running);
         if (running && pickedColour) sensor.setColour(pickedColour);
+        if (running && brushButtons.length) sensor.setBrushSize(brushSize);
     };
 
     startBtn.addEventListener('click', async () => {

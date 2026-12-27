@@ -216,6 +216,14 @@
             }
         }
 
+        /** Tells the tree a brush size picked on the screen (a multiple of the usual size), or null for the usual size. */
+        setBrushSize(size) {
+            if (!this._running) return;
+            if (this.connection.state === signalR.HubConnectionState.Connected) {
+                this.connection.invoke('SetPhoneBrushSize', size ?? null).catch(() => {});
+            }
+        }
+
         destroy() {
             this.stop();
             if (this._ownsConnection && this.connection) {

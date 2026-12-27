@@ -39,7 +39,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             new(nameof(SongShow), "Song Light Show", "Pick a song (Six, The Greatest Show, Mamma Mia...) and the lights play along to its video in time with the beat.", MusicGroup, "SongShow"),
             new(nameof(TiltPlane), "Tilt Plane", "Two colours split by a plane that matches your phone's tilt.", PhoneGroup, "TiltPlane"),
             new(nameof(Lightsaber), "Lightsaber", "Wave your phone like a lightsaber to slice a glowing cut through the tree.", PhoneGroup, "Lightsaber"),
-            new(nameof(SprayPaint), "Spray Paint", "Point your phone like a spray can to paint the tree; twist it to change colour, shake to wipe.", PhoneGroup, "SprayPaint"),
+            new(nameof(SprayPaint), "Spray Paint", "Point your phone like a spray can to paint the tree; pick a colour and brush size, shake to wipe.", PhoneGroup, "SprayPaint"),
             new(nameof(MagicWand), "Magic Wand", "Point your phone to move a glowing orb, then charge and fire bursts of sparks.", PhoneGroup, "MagicWand"),
             new(nameof(Firefighter), "Firefighter", "The tree's on fire: point your phone like a hose and hold to spray water and put it out.", PhoneGroup, "Firefighter"),
             new(nameof(RocketLauncher), "Rocket Launcher", "Point your phone and tap to launch a firework that bursts where you're aiming. Hold for a bigger one.", PhoneGroup, "RocketLauncher"),

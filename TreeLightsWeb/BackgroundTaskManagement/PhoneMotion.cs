@@ -24,6 +24,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         private bool _buttonDown;
         private int _buttonPresses;
         private Rgb? _chosenColour;
+        private float? _brushSize;
 
         /// <summary>Gives control of the motion stream to <paramref name="connectionId"/> (the phone starting the animation).</summary>
         public void Claim(string connectionId)
@@ -45,6 +46,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     _ownerConnectionId = null;
                     _buttonDown = false;
                     _chosenColour = null;
+                    _brushSize = null;
                 }
             }
         }
@@ -112,6 +114,22 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             }
         }
 
+        /// <summary>
+        /// Records a brush size picked on the phone's screen by <paramref name="connectionId"/>, as a multiple of the effect's
+        /// usual size (null to go back to the usual size). Ignored unless it owns the motion stream.
+        /// </summary>
+        public void SetBrushSize(string connectionId, float? size)
+        {
+            lock (_lock)
+            {
+                if (_ownerConnectionId != null && _ownerConnectionId != connectionId)
+                {
+                    return;
+                }
+                _brushSize = size is float s && float.IsFinite(s) ? Math.Clamp(s, 0.25f, 4f) : null;
+            }
+        }
+
         public PhoneMotionSnapshot Read()
         {
             lock (_lock)
@@ -125,7 +143,8 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                     _ownerConnectionId != null,
                     live && _buttonDown,
                     _buttonPresses,
-                    _chosenColour);
+                    _chosenColour,
+                    _brushSize);
             }
         }
     }
@@ -133,13 +152,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement
     /// <summary>
     /// A point-in-time snapshot of the phone's accelerometer and optional orientation readings, plus its on-screen button:
     /// whether it's held now, and how many times it's been pressed in total (compare with an earlier count to spot taps), and
-    /// any colour picked on its screen.
+    /// any colour and brush size (a multiple of the usual size) picked on its screen.
     /// </summary>
     public readonly record struct PhoneMotionSnapshot(
         float AccelX, float AccelY, float AccelZ,
         float? Alpha, float? Beta, float? Gamma,
         double SecondsSinceUpdate, bool HasOwner,
-        bool ButtonDown = false, int ButtonPresses = 0, Rgb? ChosenColour = null)
+        bool ButtonDown = false, int ButtonPresses = 0, Rgb? ChosenColour = null, float? BrushSize = null)
     {
         /// <summary>Whether the owning phone is actively sending readings (it stops when paused, stopped or closed).</summary>
         public bool IsLive => HasOwner && SecondsSinceUpdate < 2.0;

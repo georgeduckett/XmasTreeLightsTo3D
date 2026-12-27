@@ -121,7 +121,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                 tree => new LightsaberEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(LightsaberColours)),
                 nameof(Lightsaber));
 
-        /// <summary>Point the phone like a spray can and hold its button to paint the tree; twist it to change colour, shake to wipe.</summary>
+        /// <summary>Point the phone like a spray can and hold its button to paint the tree; pick the colour and brush size on its screen, shake to wipe.</summary>
         public ValueTask SprayPaint(WledTreeClient client, CancellationToken cancellationToken) =>
             RunEffect(client, cancellationToken,
                 tree => new SprayPaintEffect(tree, _phoneMotion, () => _settings.Orientation, _settings.ColoursFor(SprayPaintColours)),

@@ -1,8 +1,10 @@
 @model TreeLightsWeb.Models.PhoneEffectPageModel
 @{
     ViewData["Title"] = Model.Title;
-    // The colours that can be picked on Spray Paint's screen (as well as choosing by twisting the phone)
+    // The colours that can be picked on Spray Paint's screen (the first is picked to start with)
     var paints = new[] { "#FF0000", "#FF7A00", "#FFD800", "#00D000", "#00D8FF", "#0040FF", "#9B30FF", "#FF2FB0", "#FFFFFF" };
+    // The brush sizes that can be picked on Spray Paint's screen, as multiples of the usual size (Medium is picked to start with)
+    var brushes = new[] { ("Small", 0.5f), ("Medium", 1f), ("Large", 1.7f), ("Huge", 2.6f) };
 }
 
 <div class="text-center phone-effect" data-start-url="@Model.StartUrl" data-preview="@Model.Preview">
@@ -29,14 +31,21 @@
         @if (Model.Preview == "paint")
         {
             <div class="d-flex flex-wrap justify-content-center gap-2 mt-3" id="swatches">
-                <button type="button" class="paint-swatch selected" data-colour="" title="Twist the phone to choose"
-                        style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)">↻</button>
                 @foreach (var paint in paints)
                 {
-                    <button type="button" class="paint-swatch" data-colour="@paint" style="background:@paint" title="@paint"></button>
+                    <button type="button" class="paint-swatch @(paint == paints[0] ? "selected" : "")" data-colour="@paint" style="background:@paint" title="@paint"></button>
                 }
             </div>
-            <div class="small mt-1 opacity-75" id="swatchHint">Twist the phone to change colour, or pick one</div>
+            <div class="d-flex justify-content-center align-items-end gap-2 mt-2" id="brushes">
+                @foreach (var (label, size) in brushes)
+                {
+                    var dot = (int)Math.Round(6 + 8 * size);
+                    <button type="button" class="brush-size @(size == 1f ? "selected" : "")" data-size="@size.ToString(System.Globalization.CultureInfo.InvariantCulture)" title="@label brush">
+                        <span class="brush-dot" style="width:@(dot)px;height:@(dot)px"></span>
+                        <span class="brush-label">@label</span>
+                    </button>
+                }
+            </div>
         }
     </div>
 
@@ -130,6 +139,38 @@
     .paint-swatch.selected {
         border-color: #fff;
         box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
+    }
+
+    .brush-size {
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+        border: 3px solid rgba(255, 255, 255, 0.25);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8f9fa;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 3px;
+        padding: 4px 2px;
+    }
+
+    .brush-size.selected {
+        border-color: #fff;
+        background: rgba(255, 255, 255, 0.16);
+    }
+
+    .brush-dot {
+        display: block;
+        border-radius: 50%;
+        background: var(--paint, #FF0000);
+        margin: auto 0;
+    }
+
+    .brush-label {
+        font-size: 0.7rem;
+        line-height: 1;
     }
 </style>
 
