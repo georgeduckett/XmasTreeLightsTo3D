@@ -16,8 +16,7 @@ namespace TreeLightsWeb.Models
         {
             "SprayPaint" => new(name, "Spray Paint",
                 "Stand in front of the tree and point the top of your phone at it like a spray can. Press and hold the screen to spray paint " +
-                "onto the lights. Pick a colour at the top of the screen, or twist the phone (roll it round the way it's pointing) to change " +
-                "colour as you go. Give it a " +
+                "onto the lights. Pick a colour and a brush size at the top of the screen; the bigger the brush, the wider the spray. Give it a " +
                 "hard shake to wipe the tree clean.",
                 "Spray", "Press and hold anywhere to spray", Pointing: true, Preview: "paint"),
             "MagicWand" => new(name, "Magic Wand",

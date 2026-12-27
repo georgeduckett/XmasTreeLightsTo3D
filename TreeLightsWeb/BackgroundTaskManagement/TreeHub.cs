@@ -32,6 +32,9 @@ namespace TreeLightsWeb.BackgroundTaskManagement
             phoneMotion.SetColour(Context.ConnectionId,
                 PaletteSampler.TryParseHex(colour, out var rgb) ? rgb : null);
 
+        /// <summary>A phone control page calls this when a brush size is picked on its screen (a multiple of the usual size, or null for the usual size).</summary>
+        public void SetPhoneBrushSize(float? size) => phoneMotion.SetBrushSize(Context.ConnectionId, size);
+
         public override Task OnDisconnectedAsync(Exception? exception)
         {
             phoneMotion.Release(Context.ConnectionId);
