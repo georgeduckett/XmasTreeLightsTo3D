@@ -8,7 +8,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// <list type="bullet">
     /// <item>more than 10 minutes to go: soft gold and silver twinkles, breathing slowly;</item>
     /// <item>10 minutes to 1 minute to go: the tree fills with warm gold from the base, reaching the tip with a minute to go;</item>
-    /// <item>the last minute: the tree full of gold, with a soft pulse on each second, growing a little stronger;</item>
+    /// <item>the last minute: the tree full of gold, glowing a little brighter and back every few seconds;</item>
     /// <item>the last 10 seconds: big white numbers (10 down to 1) on the front, each on its second, while the gold drains
     /// from the top down;</item>
     /// <item>midnight: a white burst rolling down from the tip, then fireworks (three at once to start with, then two)
@@ -21,6 +21,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         public const double FillSeconds = 600;    // the gold starts filling the tree 10 minutes before midnight
         public const double TickSeconds = 60;     // and is full, and ticking, for the last minute
         public const double CountSeconds = 10;    // the numbers count down the last 10 seconds
+        private const float GlowSeconds = 5;      // how long each swell of the last minute's glow takes (10 of them)
 
         private const float WaveSeconds = 0.6f;   // how long midnight's white burst takes to roll from the tip to the base
         private const float ExtraShowSeconds = 45; // how long the third firework display runs for after midnight
@@ -118,16 +119,18 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             else if (s > CountSeconds)
             {
                 level = 1;
-                // A soft pulse as each second ticks over, a little stronger as midnight gets nearer
-                var sinceTick = (float)(Math.Ceiling(s) - s);
-                var strength = 0.18f + 0.3f * (float)((TickSeconds - s) / (TickSeconds - CountSeconds));
-                gold = 0.5f + strength * MathF.Exp(-sinceTick * 5);
+                // A slow, gentle glow: the gold swells and settles every few seconds (starting and ending settled, so it
+                // follows on smoothly from the filling and into the count), a little stronger as midnight gets nearer
+                var into = (float)(TickSeconds - s);
+                var swell = 0.5f - 0.5f * MathF.Cos(into * Tau / GlowSeconds);
+                var strength = 0.1f + 0.08f * into / (float)(TickSeconds - CountSeconds);
+                gold = 0.5f + strength * swell;
             }
             else
             {
                 // Draining from the top, a tenth each second, and dimmer so the numbers stand out
                 level = (float)(s / CountSeconds);
-                gold = 0.32f;
+                gold = 0.32f + 0.18f * Clamp01((float)(s - (CountSeconds - 1)));
             }
             // Map the level so that at 0 nothing's filled and at 1 the tip is
             var top = -0.05f + level * 1.1f;
