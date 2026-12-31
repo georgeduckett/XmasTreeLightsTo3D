@@ -60,6 +60,24 @@ namespace TreeLightsWeb.Settings
         /// </summary>
         public int SpeedStepPercent { get; set; } = 25;
 
+        /// <summary>Whether the New Year countdown starts by itself on New Year's Eve (at <see cref="NewYearStartTime"/>).</summary>
+        public bool NewYearEnabled { get; set; } = true;
+
+        /// <summary>When on New Year's Eve the New Year countdown starts by itself, as HH:mm (in <see cref="NewYearTimeZone"/>).</summary>
+        public string NewYearStartTime { get; set; } = "23:50";
+
+        /// <summary>How many minutes the fireworks go on for after midnight, before going back to what was playing.</summary>
+        public int NewYearFireworksMinutes { get; set; } = 15;
+
+        /// <summary>The time zone midnight's in (an IANA id like Europe/London; Windows ids work on Windows).</summary>
+        public string NewYearTimeZone { get; set; } = "Europe/London";
+
+        /// <summary>
+        /// Seconds to move midnight by: e.g. 5 makes the tree's midnight 5 seconds late, to match a TV broadcast that runs
+        /// behind (negative makes it early).
+        /// </summary>
+        public double NewYearOffsetSeconds { get; set; }
+
         /// <summary>A palette for each season (switching between them is up to you), plus a rainbow.</summary>
         public static List<PaletteSettings> DefaultPalettes() =>
         [

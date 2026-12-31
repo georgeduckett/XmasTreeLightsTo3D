@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TreeLightsWeb.BackgroundTaskManagement;
 using TreeLightsWeb.BackgroundTaskManagement.Effects;
 using WLEDInterface;
 
@@ -282,6 +283,11 @@ namespace TreeLightsWeb.Settings
             settings.SwitchOffBelowPercent = Math.Clamp(settings.SwitchOffBelowPercent, 10, 100);
             settings.ShowcaseSecondsEach = Math.Clamp(settings.ShowcaseSecondsEach, 5, 600);
             settings.SpeedStepPercent = Math.Clamp(settings.SpeedStepPercent, MinSpeedStepPercent, MaxSpeedStepPercent);
+            settings.NewYearStartTime = NewYearSchedule.TryParseStartTime(settings.NewYearStartTime, out var start)
+                ? start.ToString("HH:mm") : "23:50";
+            settings.NewYearFireworksMinutes = Math.Clamp(settings.NewYearFireworksMinutes, 1, 120);
+            settings.NewYearTimeZone = string.IsNullOrWhiteSpace(settings.NewYearTimeZone) ? "Europe/London" : settings.NewYearTimeZone.Trim();
+            settings.NewYearOffsetSeconds = double.IsFinite(settings.NewYearOffsetSeconds) ? Math.Clamp(settings.NewYearOffsetSeconds, -120, 120) : 0;
             settings.ShowcaseExcluded = (settings.ShowcaseExcluded ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
 
             settings.Palettes = (settings.Palettes ?? []).Where(p => p != null).ToList();
