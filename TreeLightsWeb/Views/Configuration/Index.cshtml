@@ -137,6 +137,62 @@
     </div>
 </section>
 
+<section class="card mb-4" id="newYear">
+    <div class="card-body">
+        <h2 class="h4 card-title">New Year countdown</h2>
+        <p>
+            On New Year's Eve the tree can count down to midnight by itself. From the start time it twinkles gold and
+            silver; ten minutes before midnight it starts filling with gold from the base, reaching the tip a minute before;
+            in the last minute it pulses softly on each second; for the last ten seconds big numbers count down on the front
+            while the gold drains away; and at midnight a white burst rolls down from the tip and the fireworks begin. When
+            they finish it goes back to whatever was playing before. Stopping it from the home page stops it for this New Year.
+        </p>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="nyEnabled" />
+                    <label class="form-check-label" for="nyEnabled">Start by itself on New Year's Eve</label>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="nyStartTime" class="form-label">Start time</label>
+                <input type="time" id="nyStartTime" class="form-control" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="nyFireworks" class="form-label">Fireworks (minutes)</label>
+                <input type="number" id="nyFireworks" class="form-control" min="1" max="120" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="nyTimeZone" class="form-label">Time zone</label>
+                <input type="text" id="nyTimeZone" class="form-control" placeholder="Europe/London" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="nyOffset" class="form-label">Offset (seconds)</label>
+                <input type="number" id="nyOffset" class="form-control" min="-120" max="120" step="0.5" />
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">
+            The offset moves the tree's midnight: TV usually runs a few seconds behind real time (streaming more), so to
+            match Big Ben on TV, put in how many seconds behind it is.
+        </p>
+        <button type="button" id="nySave" class="btn btn-dark mt-3">Save</button>
+        <div id="nyStatus" class="mt-3 small"></div>
+        <h3 class="h5 mt-4">Preview</h3>
+        <p class="mb-2">
+            Plays it now with a pretend midnight, then a minute of fireworks (watch it on the <a href="/Home/Tree">Tree page</a>
+            if the tree isn't connected). It then goes back to what was playing.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-dark ny-rehearse" data-seconds="15">Last 15 seconds</button>
+            <button type="button" class="btn btn-outline-dark ny-rehearse" data-seconds="75">Last minute and a bit</button>
+            <button type="button" class="btn btn-outline-dark ny-rehearse" data-seconds="630">The whole of the last 10 minutes</button>
+            <button type="button" id="nyStop" class="btn btn-outline-secondary">Stop</button>
+        </div>
+        <p id="nyRehearsal" class="text-muted small mt-2 mb-0"></p>
+    </div>
+</section>
+
 @section Scripts {
     <script src="~/js/configuration.js" asp-append-version="true"></script>
+    <script src="~/js/newyear.js" asp-append-version="true"></script>
 }

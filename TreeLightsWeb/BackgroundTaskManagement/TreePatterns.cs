@@ -86,7 +86,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
         /// (accumulated from frame deltas, so changing the speed while it's running is smooth).
         /// </summary>
         private async ValueTask RunEffect(WledTreeClient client, CancellationToken cancellationToken, Func<TreeGeometry, ITreeEffect> createEffect,
-                                          string? speedAnimation = null)
+                                          string? speedAnimation = null, bool stopWhenFinished = false)
         {
             var tree = TreeGeometry.For(client);
             var effect = createEffect(tree);
@@ -114,6 +114,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement
                         client.SetLedColour(i, frame.ToRGBValue(i));
                     }
                     await ApplyUpdate(client, cancellationToken, delayAfterMS: EffectFrameIntervalMS);
+                    if (stopWhenFinished && effect is ICompletableEffect { IsFinished: true }) break;
                 }
             }
             finally

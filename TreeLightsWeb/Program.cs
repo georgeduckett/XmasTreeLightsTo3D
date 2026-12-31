@@ -35,6 +35,8 @@ builder.Services.AddSingleton<NowPlaying>(); // What's playing on the tree, for 
 builder.Services.AddSingleton<LedRepairPattern>(); // The Fix a Failed LED page's test patterns (which LED is marked)
 builder.Services.AddSingleton<ShowcaseControl>(); // Shared Showcase order and active effect control
 builder.Services.AddHostedService<WledClientControllingHostedService<WledTreeClient>>();
+builder.Services.AddSingleton<NewYearShow>(); // The New Year countdown (starts by itself on New Year's Eve, and can be rehearsed)
+builder.Services.AddHostedService(sp => sp.GetRequiredService<NewYearShow>());
 builder.Services.AddSingleton<CapturedImageStore>();
 builder.Services.AddSingleton<ImageCaptureCoordinator>();
 builder.Services.AddHealthChecks(); // /healthz, used by the Dockerfile's HEALTHCHECK
