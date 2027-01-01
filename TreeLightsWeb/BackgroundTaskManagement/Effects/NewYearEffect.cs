@@ -8,13 +8,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
     /// <list type="bullet">
     /// <item>more than 10 minutes to go: soft gold and silver twinkles, breathing slowly;</item>
     /// <item>10 minutes to 1 minute to go: the tree fills with warm gold from the base, reaching the tip with a minute to go;</item>
-    /// <item>the last minute: the tree full of gold, glowing a little brighter and back every few seconds;</item>
+    /// <item>the last minute: the tree full of gold, glowing brighter and back every few seconds;</item>
     /// <item>the last 10 seconds: big white numbers (10 down to 1) on the front, each on its second, while the gold drains
     /// from the top down;</item>
-    /// <item>midnight: a white burst rolling down from the tip, then fireworks (three at once to start with, then two)
+    /// <item>midnight: a white burst rolling down from the tip, then festive fireworks (see <see cref="FireworksEffect"/>: hearts, stars, Saturns, multi-breaks and colour patterns as well as its usual bursts, three displays at once to start with, then two)
     /// until <c>fireworksSeconds</c> after midnight, fading out over the last few seconds.</item>
     /// </list>
-    /// Its colours are Fireworks' (the bursts follow the palette, or Fireworks' own colours).
+    /// The fireworks' rocket, gold and ember colours are Fireworks'; their bursts use a bright palette of their own.
     /// </summary>
     public sealed class NewYearEffect : ICompletableEffect
     {
@@ -31,8 +31,13 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         private static readonly Rgb Silver = new(0.72f, 0.78f, 0.9f);
         private static readonly Rgb Digits = new(1f, 1f, 1f);
 
+        // The fireworks' colours: bright and varied (whatever the palette in use), so every burst's different
+        private static readonly PaletteSampler FestivePalette = PaletteSampler.FromHex(
+            ["#FF1A1A", "#FFB300", "#1AFF4A", "#2A6BFF", "#C040FF", "#00E5FF", "#FF40A0", "#FFFFFF", "#FF6A00"], 0);
+
         private readonly TreeGeometry _tree;
         private readonly FrontView _view;
+        private readonly TreeOrientation _orientation;
         private readonly Func<double> _secondsToMidnight;
         private readonly double _fireworksSeconds;
         private readonly AnimationColours _fireworkColours;
@@ -57,6 +62,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
         {
             _tree = tree;
             _view = new FrontView(tree, orientation);
+            _orientation = orientation;
             _fireworkColours = fireworkColours;
             _secondsToMidnight = secondsToMidnight;
             _fireworksSeconds = Math.Max(5, fireworksSeconds);
@@ -123,7 +129,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
                 // follows on smoothly from the filling and into the count), a little stronger as midnight gets nearer
                 var into = (float)(TickSeconds - s);
                 var swell = 0.5f - 0.5f * MathF.Cos(into * Tau / GlowSeconds);
-                var strength = 0.1f + 0.08f * into / (float)(TickSeconds - CountSeconds);
+                var strength = 0.22f + 0.14f * into / (float)(TickSeconds - CountSeconds);
                 gold = 0.5f + strength * swell;
             }
             else
@@ -198,7 +204,7 @@ namespace TreeLightsWeb.BackgroundTaskManagement.Effects
             foreach (var show in _shows)
             {
                 if (since < show.StartsAfter || since >= show.EndsAfter + 4) continue;
-                show.Effect ??= new FireworksEffect(_tree, _fireworkColours);
+                show.Effect ??= new FireworksEffect(_tree, _fireworkColours, FestivePalette, _orientation);
                 show.Time += dt;
                 show.Effect.Render(show.Time, dt, show.Frame);
                 // A display that's ending fades out over a few seconds (the last one's fade is the whole effect's)
